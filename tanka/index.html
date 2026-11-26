@@ -26,6 +26,8 @@
   .hrow small{ color:var(--muted); }
   .card-head .price{ font-size:18px; font-weight:700; color:#7c2d12; white-space:nowrap; text-align:right; }
   .card-head .price small{ font-size:10px; color:var(--muted); font-weight:normal; display:block; }
+  /* 2026-11-26 山田「デフォで入居者家主単価もだしてほしい」: 閉じたカードでも入居者・家主単価を小さく出す */
+  .card-head .price .kp{ display:block; font-size:11px; font-weight:600; color:#92400e; background:#fffbeb; border-radius:4px; padding:1px 4px; margin-top:3px; line-height:1.45; }
   .detail{ display:none; padding:6px 12px 12px; border-top:1px dashed var(--line); background:#fafafa; }
   .detail.open{ display:block; }
   .prow{ display:flex; justify-content:space-between; padding:4px 0; font-size:14px; border-bottom:1px solid #f1f5f9; }
@@ -591,13 +593,24 @@ function render(){
     const c = it.cat||'(未分類)';
     if(showGroups && c!==lastCat){ html += `<div class="gh">${esc(c)}</div>`; lastCat = c; }
     const p = priceForRow(it, motoKey);
+    // 入居者・家主単価(閉じたままでも見える。同じ額なら1行・両方0なら出さない・今の単価に選んでいる方は省く)
+    const kpHtml = (()=>{
+      const t = Number(it.tenant)||0, o = Number(it.owner)||0;
+      if(!t && !o) return '';
+      const showT = motoKey!=='__tenant__', showO = motoKey!=='__owner__';
+      if(showT && showO && t===o) return `<span class="kp">入居者・家主 ${fmt(t)}</span>`;
+      const parts = [];
+      if(showT) parts.push(`入居者 ${fmt(t)}`);
+      if(showO) parts.push(`家主 ${fmt(o)}`);
+      return `<span class="kp">${parts.join('<br>')}</span>`;
+    })();
     const motoRows = (DATA.motoCols||[]).filter(col => (it.prices||{})[col] != null).map(col => `<div class="prow"><span>${esc(col)}</span><b>${fmt(it.prices[col])}</b></div>`).join('');
     // 🛠 発注先(業者)への発注金額(2026-08-03 山田要望)。旧データ(hatchu無し)はセクションごと非表示
     const hatchuRows = (DATA.hatchuCols||[]).filter(col => (it.hatchu||{})[col] != null).map(col => `<div class="prow hatchu"><span>${esc(col)}</span><b>${fmt(it.hatchu[col])}</b></div>`).join('');
     html += `<div class="card">
       <div class="card-head" data-i="${i}">
         <div class="nm"><div class="item">${esc(it.item)}</div><div class="cat">${esc(it.cat)}${it.unit?' / '+esc(it.unit):''}${it.partNo?' / '+esc(it.partNo):''}</div>${internalFor_(it).length ? `<div class="chg" style="color:#0369a1">📋 内訳あり(タップで表示)</div>` : ''}${(HIST[it.no]&&HIST[it.no][0]) ? `<div class="chg">✏ ${esc(histWhen_(HIST[it.no][0].at))} ${esc(HIST[it.no][0].actor)}：${esc(histLine_(HIST[it.no][0], 2))}</div>` : ''}</div>
-        <div class="price">${fmt(p)}<small>${esc(motoLabel)}</small></div>
+        <div class="price">${fmt(p)}<small>${esc(motoLabel)}</small>${kpHtml}</div>
         ${canEd ? `<button class="edit" data-no="${esc(it.no)}" title="この単価を直す">✏</button>` : ''}
       </div>
       <div class="detail" id="d${i}">
