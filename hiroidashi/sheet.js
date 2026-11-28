@@ -11,7 +11,8 @@
     B('表の横'),
     G('dosma', '玄関土間CF', [O('貼替', 347, { room: '玄関' }), O('施工', 348, { room: '玄関' })]),
     G('tatami', '畳(帖)', [O('表替', 354), O('カラー畳', 355), O('縁無し', 357), O('新規', 358)], { c: 1 }),
-    G('fusuma', '襖(面)', [O('大', 359), O('小', 360), O('本襖 大', 361), O('本襖 小', 362), O('板襖 大', 364, { review: 1 }), O('板襖 小', 366, { review: 1 })], { c: 1 }),
+    // 襖は表と裏を分けて数える(ura)。裏は反り止め。契約書の特約で入居者負担の時は「特約」(tokuyaku)= 表の行を入居者に(11/27 過去の見積の書き方から)
+    G('fusuma', '襖(面)', [O('大', 359), O('小', 360), O('本襖 大', 361), O('本襖 小', 362), O('本襖 特大', 363), O('板襖 大', 364), O('板襖 小', 366), O('板襖 特大', 365)], { c: 1, ura: 1, tokuyaku: 1 }),
     G('shoji', '障子(面)', [O('大', 367), O('小', 368), O('幅広 大', 408), O('幅広 小', 409)], { c: 1 }),
   ];
 
@@ -28,17 +29,20 @@
     G('kiku', 'キク', [O('小', 93), O('大', 94)], { c: 1 }),
     G('kago', 'カゴ', [O('小', 96), O('大', 97)], { c: 1 }),
     G('chokkan', '直管', [O('10W', 109), O('15W', 110), O('20W', 111), O('40W', 112)], { c: 1 }),
-    G('led', 'LED', [O('クリプトン', 104), O('40W', 103)], { c: 1 }),
+    // 電球は、どこの電球かを選ぶ(11/23 山田「電球はどこのとか選ばなきゃいけないから、パッキンとか電池と同じスタイル」)。場所は過去の見積で多かった順
+    // k = 保存の名前を決め打ちにする印。前の版の「40W」「クリプトン」(場所なし)で保存した下書きは、「ほか」として読める
+    G('led', 'LED電球 40W', [O('浴室', 103, { room: '浴室' }), O('トイレ', 103, { room: 'トイレ' }), O('玄関', 103, { room: '玄関' }), O('玄関外', 103, { room: '玄関', specs: '玄関外' }), O('洗面', 103, { room: '洗面所' }), O('台所', 103, { room: '台所' }), O('ほか', 103, { k: 'led:40W' })], { c: 1 }),
+    G('kry', 'LED電球 クリプトン', [O('レンジフード', 104, { room: '台所', specs: 'レンジフード' }), O('トイレ', 104, { room: 'トイレ' }), O('洗面', 104, { room: '洗面所' }), O('玄関', 104, { room: '玄関' }), O('ほか', 104, { k: 'led:クリプトン' })], { c: 1 }),
     B('火災警報器交換'),
     G('kasai', '火災警報器', [O('交換', 78), O('新設', 79)], { c: 1 }),
     B('水回り補修工事'),
-    G('dseal', '台所シール', [O('普通', 53), O('幅広', 53, { name: '流し台目地シーリングやりかえ（幅広）', askPrice: 1, review: 1 }), O('ステン脱着', 412)]),
+    G('dseal', '台所シール', [O('普通', 53), O('幅広', 53, { specs: '幅広' }), O('ステン脱着', 412)]),
     G('bseal', '浴室シール', [O('腰下', 54), O('全面', 57), O('腰下+洗面ボール', 56), O('腰下+リモコン', 55), O('腰下+洗面ボール+物置台', 422), O('床コの字', 416)]),
     T('bseal2', '浴室の形', ['トイレ一体']),
     G('kseal', '化粧台シール', [O('やりかえ', 58), O('新規', 59)]),
     G('nozzle', '洗濯水栓ノズル', [O('有', 71)]),
     G('shower', 'シャワーホース', [O('有', 69)]),
-    G('ball', 'ボールタップ', [O('丸', 68), O('パカ', 415, { review: 1 })], { c: 1 }),
+    G('ball', 'ボールタップ', [O('丸', 68), O('パカ', 415)], { c: 1 }),
     G('kagami2', '鏡交換', [O('大', 50), O('普通', 48), O('縦長', 51), O('新設', 49)]),
     B('交換・補修工事'),
     G('hos', 'ホスクリーン', [O('普通', 14), O('コンクリ', 15)]),
@@ -63,6 +67,11 @@
   ];
 
   const TEIAN = [
+    // スイッチ・コンセントをコスモへ(11/27 山田「会議でスイッチコンセントのコスモ提案いれてきたいって共有した」)。紙のシートには無い欄。
+    // 過去の見積と同じ形にする: 部屋は「各室」、数量は箇所の合計(見て回りながら＋で数える。赤い数字を押すと 1〜12 から選べる)
+    B('スイッチ・コンセント交換提案(コスモ)'),
+    G('cosw', 'スイッチ(コスモへ交換)', [O('普通', 186, { room: '各室' }), O('換気扇タイマー付', 187, { room: '各室' })], { c: 1, nums: 12 }),
+    G('cocon', 'コンセント(コスモへ交換)', [O('普通', 188, { room: '各室' }), O('TV', 194, { room: '各室' })], { c: 1, nums: 12 }),
     B('照明交換提案'),
     G('turi', 'キッチン吊元灯', [O('普通', 167), O('ワイド', 168), O('ヒモ式', 211), O('ワイド ヒモ式', 417)]),
     G('base', '台所ベースライト', [O('20W', 175), O('40W', 174)]),
@@ -84,7 +93,7 @@
     B('フローリング工事'),
     G('floor', 'フローリング', [O('1F6畳', 228), O('2F6畳', 229), O('1F8畳', 232), O('2F8畳', 233), O('1F6畳+板間', 230), O('2F6畳+板間', 231), O('1F8畳+板間', 234), O('2F8畳+板間', 235), O('置き床6畳', 236)]),
     B('便座交換提案'),
-    G('benza', '便座', [O('普通', 217, { review: 1 }), O('普通+コンセント', 220, { review: 1 }), O('温', 218), O('洗浄', 219), O('カス', 222)]),
+    G('benza', '便座', [O('普通', 217), O('普通+コンセント', 220), O('温', 218), O('洗浄', 219), O('カス', 222)]),
     B('シート施工提案'),
     G('sheet', 'シート', [O('流し台の面', 239), O('取手', 240), O('浴室 壁4面', 244), O('浴室 床', 245), O('玄関 内', null, { name: '玄関扉内面シート施工', unit: '式', askPrice: 1 }), O('玄関 外', null, { name: '玄関扉外面シート施工', unit: '式', askPrice: 1 })], { c: 1 }),
     B('エアコン交換提案'),
@@ -94,14 +103,24 @@
   ];
 
   // シートに欄はないが、原状回復の見積で多い行(2026年4月以降・件数の多い順)
-  const FREQ = [36, 31, 44, 120, 37, 67, 398, 62, 425, 413, 89, 122, 72, 90, 11, 186, 188];
+  const FREQ = [36, 31, 44, 120, 37, 67, 398, 62, 425, 413, 89, 122, 72, 90, 11];   // 186・188(コスモ)は提案の欄に移した(11/27)
+
+  // 修繕で開いた時だけ、丸付けの一番上に出す欄(過去の修繕の見積で一番多い行=出張費)
+  const SHUZEN = [
+    B('修繕'),
+    G('shucho', '出張費', [O('有', 394)]),
+  ];
 
   const HC = { '1K': 304, '1R': 307, '1DK': 312, '1LDK': 309, '2K': 314, '2DK': 316, '2LDK': 317, '3K': 320, '3DK': 321, '3LDK': 322, '4K': 324, '4DK': 325, '4LDK': 326 };
   const HC_LOFT = { '1K': 306, '1R': 308, '1DK': 313, '1LDK': 310, '2K': 315, '2LDK': 318 };
   const HC_STAIR = { '1LDK': 311, '2DK': 311, '2LDK': 319, '3DK': 319, '3LDK': 323, '4DK': 323 };
+  const HC_KODATE = 327;   // 戸建て・貸家のハウスクリーニング(㎡単価)。間取りの行は使わない
   const WAX = { '1K': 252, '1R': 252, '1DK': 253, '1LDK': 254, '2K': 255, '2LDK': 256 };
   // 全面の㎡の「よくある値」(過去の見積の中央値・ばらつきが小さいものだけ。押さない限り入らない)
   const ROOM_HINT = {"2K":{"トイレ":{"wall":9.0,"ceil":2.0}},"1K":{"トイレ":{"wall":9.0,"ceil":2.0},"洋室":{"ceil":12.0},"台所":{"ceil":6.0}},"1LDK":{"トイレ":{"wall":9.0},"玄関":{"wall":14.0,"ceil":3.0}},"2LDK":{"トイレ":{"wall":9.0},"洗面所":{"wall":9.0}},"1DK":{"洋室":{"ceil":10.0}},"2DK":{"トイレ":{"wall":9.0}}};
+
+  // 間取りによらず、過去の見積の7割以上がこの数だった欄(トイレ: 壁9㎡ 73%・天井2㎡ 80%・巾木4m 83%)。押さない限り入らない
+  const ROOM_HINT_ALL = { 'トイレ': { wall: 9, ceil: 2, haba: 4 } };
 
   const baseMadori = (m) => { const x = String(m || '').normalize('NFKC').toUpperCase().match(/^\d[RKDLS]+/); return x ? x[0].replace('S', '') : ''; };
   const hcItem = (madori, loft, stair) => { const m = baseMadori(madori); if (!m) return null; if (stair && HC_STAIR[m]) return HC_STAIR[m]; if (loft && HC_LOFT[m]) return HC_LOFT[m]; return HC[m] || null; };
@@ -114,19 +133,60 @@
     const out = ['玄関'];
     if (main) out.push(main);
     out.push('トイレ', '洗面所');
-    if (!m) { out.splice(1, 0, '台所'); out.push('LDK', '洋室', '和室'); }
-    else for (let i = 0; i < n; i++) out.push(i === 0 ? '洋室' : '洋室' + (i + 1));
-    out.push('CL');
+    if (!m) { out.splice(1, 0, '台所'); out.push('LDK', '洋室', '和室', 'CL'); }
+    else if (n === 1) out.push('洋室', 'CL');
+    // 2部屋以上の間取りは、居室を初めから並べない。現場で方角を付けて足す(南洋室・北和室)。過去の見積で「洋室2」と書いたのは63件中2件・方角は36件
     return out;
   }
   const blankRoom = (name) => ({ name, wall: '', ceil: '', acc: '', ceilType: 'クロス', faces: ['全'], reasons: ['経年変色'], floor: '', floorQty: '', haba: '', miki: '' });
   const faceText = (faces) => (faces.includes('全') || !faces.length) ? '壁全面' : '壁' + faces.join('・') + '面';
   const NUM = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
 
-  const ALL_GROUPS = [...SIDE, ...MARU, ...TEIAN].filter((g) => g.opts);
-  const OPT = {};
-  ALL_GROUPS.forEach((g) => g.opts.forEach((o) => { OPT[g.id + ':' + o.l] = Object.assign({ group: g.t, count: !!g.c }, o); }));
+  // ---- クロスを面ごとに(11/27): 壁全面・天井の欄のほかに、東西南北の面を1面ずつ別の行にできる -------------------------
+  //   r.fs = 押してある面(東西南北・ア)。r.fq = 面→㎡。r.fk = 面→過失の印(全・東西南北・天・ア)。r.fw = 幅(m)の控え(全・東…・天・天d・床・床d)
+  const FACE4 = ['東', '西', '南', '北'];
+  const facesOn = (r) => FACE4.filter((f) => (r.fs || []).includes(f) || NUM((r.fq || {})[f]) > 0);
+  const accOn = (r) => (r.fs || []).includes('ア') || NUM(r.acc) > 0;
+  // 壁の欄(r.wall)の名前。面を分けている時は「その面以外」。前の版で面を選んで保存した下書き(r.faces)は、その名前のまま
+  const wallPart = (r) => { const old = (r.faces || []).filter((x) => x !== '全'); if (old.length) return faceText(r.faces); const o = facesOn(r); return o.length ? '壁' + o.join('・') + '面以外' : '壁全面'; };
+  // 過失(入居者負担)は面ごと(r.fk)。面ごとの印が無ければ、部屋の原因に「過失」があるかで決める(前の版の下書き)
+  const isKashitsu = (r, f) => (r.fk && r.fk[f] != null) ? !!r.fk[f] : (r.reasons || []).some((x) => /過失/.test(x));
+  const faceReason = (r, f) => isKashitsu(r, f) ? '過失(汚損破損)' : (r.reasons || []).filter((x) => !/過失/.test(x)).join('・');
+  const fieldOf = (f) => ({ '全': 'wall', '天': 'ceil', 'ア': 'acc', '床': 'floorQty' })[f] || ('fq:' + f);
+  const roomGet = (r, f) => f.startsWith('fq:') ? ((r.fq || {})[f.slice(3)] || '') : (r[f] == null ? '' : r[f]);
+  const roomSet = (r, f, v) => { if (f.startsWith('fq:')) (r.fq || (r.fq = {}))[f.slice(3)] = v; else r[f] = v; };
+  // 幅(m)の足し算: '3.6+2.7' → 6.3。100以上は mm として読む(3600 → 3.6)。読めない時は 0
+  const sumW = (s) => {
+    const t = String(s == null ? '' : s).normalize('NFKC').replace(/m/gi, '').trim(); if (!t) return 0;
+    let a = 0;
+    for (const p of t.split(/[+\s,、]+/).filter(Boolean)) { let n = Number(p); if (!Number.isFinite(n) || n < 0) return 0; if (n >= 100) n = n / 1000; else if (n > 30) return 0; a += n; }
+    return a;
+  };
+  // ㎡の端数は切り上げ(過去の見積は 98% が整数。6畳の天井 9.7→10、トイレの天井 1.3→2 と書かれている)
+  const upM2 = (x) => x > 0 ? Math.max(1, Math.ceil(Math.round(x * 100) / 100)) : 0;
+  const WALL_H = 2.4;   // 壁の高さ(m)の初めの値。歯車の中で変えられる(doc.wallH)
+  // 幅から㎡を出す。壁は 幅の合計×高さ、天井と床は 幅×奥行。f = 全・東西南北・ア・天・床
+  function widthCalc(r, f, h) {
+    const fw = r.fw || {}; const H = NUM(h) || WALL_H; const flat = f === '天' || f === '床';
+    const w = sumW(fw[f]); const d = flat ? sumW(fw[f + 'd']) : H; const raw = w * d; const m2 = upM2(raw);
+    const n = (x) => String(Math.round(x * 100) / 100);
+    const text = !(w > 0 && d > 0) ? '' : flat ? `${n(w)}m × ${n(d)}m = ${n(raw)} → ${m2}㎡` : `${/[+＋]/.test(String(fw[f])) ? '合計 ' : ''}${n(w)}m × 高さ ${n(H)}m = ${n(raw)} → ${m2}㎡`;
+    return { field: fieldOf(f), m2, text };
+  }
 
+  const ALL_GROUPS = [...SHUZEN, ...SIDE, ...MARU, ...TEIAN].filter((g) => g.opts);
+  const keyOf = (g, o) => o.k || (g.id + ':' + o.l);   // 押した欄の保存の名前(doc.sel の鍵)
+  const OPT = {};
+  ALL_GROUPS.forEach((g) => g.opts.forEach((o) => { OPT[keyOf(g, o)] = Object.assign({ group: g.t, count: !!g.c }, o); }));
+
+  // 負担の初めの値は、見積アプリ(defaultBurdenType)と同じ決まり:
+  //   ハウスクリーニング・エアコン高圧洗浄・エアコンクリーニング = 入居者。ほかは家主。
+  //   ただし、見積の現場情報に前受HC(家主)の金額がある時(doc.hcMaeuke > 0)は、ハウスクリーニングを家主にする(入居者が契約時に払っているため)。
+  const defBurden = (name, doc) => {
+    const it = String(name || '');
+    if (/ハウスクリーニング|エアコン高圧洗浄|エアコンクリーニング/.test(it)) return (/ハウスクリーニング/.test(it) && Number(doc && doc.hcMaeuke) > 0) ? '家主' : '入居者';
+    return '家主';
+  };
   // doc(押した内容)→ 見積の行。金額は by(項目番号→{name,unit,room,price})から。画面にもDBにもこの形で残す
   function buildLines(doc, by) {
     const out = [];
@@ -134,19 +194,24 @@
       const c = (no != null && by[no]) || {};
       const l = Object.assign({ key, no: no == null ? null : no, name: c.name || '', unit: c.unit || '式', price: c.price == null ? 0 : c.price, noPrice: no != null && c.price == null, room: c.room || '', part: '', reason: '', material: '', specs: '', qty: 1, burden: '家主', src: 'tap', cat: c.cat || '' }, o);
       if (!l.room && c.room) l.room = c.room;
+      if (!o || o.burden === undefined) l.burden = defBurden(l.name, doc);   // クロス(原因で決まる)など、負担を決めて渡された行はそのまま
       return l;
     };
     const hc = hcItem(doc.madori, doc.loft, doc.stair);
-    if (hc) out.push(mk('auto:hc', hc, { src: 'auto', room: '全室' }));
-    out.push(mk('auto:334', 334, { src: 'auto', room: '全室' }));
+    // 戸建て・貸家(doc.kodate)は、間取りのハウスクリーニングを自動で入れない。延べ床の㎡を打った時だけ、㎡単価の行を入れる
+    // 修繕(doc.shuzen)は、ハウスクリーニングと建具・サッシ調整費を自動で入れない(原状回復だけの行)
+    if (doc.shuzen) { /* 自動の行なし */ }
+    else if (doc.kodate) { if (NUM(doc.hcQty)) out.push(mk('auto:hc', HC_KODATE, { src: 'num', room: '全室', qty: NUM(doc.hcQty) })); }
+    else if (hc) out.push(mk('auto:hc', hc, { src: 'auto', room: '全室' }));
+    if (!doc.shuzen) out.push(mk('auto:334', 334, { src: 'auto', room: '全室' }));
     (doc.rooms || []).forEach((r) => {
       const k = 'r:' + r.name + ':';
-      const reason = (r.reasons || []).join('・');
-      const kashitsu = (r.reasons || []).some((x) => /過失/.test(x));
-      const cross = (suffix, no, qty, part, material) => out.push(mk(k + suffix, no, { src: 'num', room: r.name, qty, part, reason, material, specs: [part, reason, material].filter(Boolean).join(' '), burden: kashitsu ? '入居者' : '家主' }));
-      if (NUM(r.wall)) cross('w', 335, NUM(r.wall), faceText(r.faces || []), '無地量産クロス');
-      if (NUM(r.ceil)) cross('c', r.ceilType === 'ジプトン' ? 336 : 335, NUM(r.ceil), '天井全面', '無地量産クロス');
-      if (NUM(r.acc)) cross('a', 340, NUM(r.acc), '', 'アクセントクロス');
+      // クロスは1面1行。原因と負担は面ごと(過失の面だけ入居者)
+      const cross = (suffix, no, qty, f, part, material) => { const reason = faceReason(r, f); out.push(mk(k + suffix, no, { src: 'num', room: r.name, qty, part, reason, material, specs: [part, reason, material].filter(Boolean).join(' '), burden: isKashitsu(r, f) ? '入居者' : '家主' })); };
+      if (NUM(r.wall)) cross('w', 335, NUM(r.wall), '全', wallPart(r), '無地量産クロス');
+      facesOn(r).forEach((f) => { const q = NUM((r.fq || {})[f]); if (q) cross('w:' + f, 335, q, f, '壁' + f + '面', '無地量産クロス'); });
+      if (NUM(r.ceil)) cross('c', r.ceilType === 'ジプトン' ? 336 : 335, NUM(r.ceil), '天', '天井全面', '無地量産クロス');
+      if (NUM(r.acc)) cross('a', 340, NUM(r.acc), 'ア', '', 'アクセントクロス');
       const floorSpec = { part: '床全面', specs: '床全面' };
       if (r.floor === 'CF') {
         if (r.name === 'トイレ') out.push(mk(k + 'f', 349, Object.assign({ src: 'tap', room: r.name }, floorSpec)));
@@ -159,7 +224,7 @@
     });
     const sel = doc.sel || {};
     ALL_GROUPS.forEach((g) => g.opts.forEach((o) => {
-      const key = g.id + ':' + o.l; const v = sel[key]; if (!v) return;
+      const key = keyOf(g, o); const v = sel[key]; if (!v) return;
       let no = o.no, src = 'tap', qty = v.qty || 1;
       if (o.qtyIn) { if (!NUM(v.qty)) return; qty = NUM(v.qty); src = 'num'; }
       if (no === 'wax') {
@@ -173,10 +238,17 @@
       if (o.name) extra.name = o.name;
       if (o.unit) extra.unit = o.unit;
       if (o.askPrice) extra.askPrice = true;
+      if (g.ura) {   // 襖: 表と裏を別の行に。裏は反り止め(家主)。特約なら表は入居者
+        const u = NUM(v.ura); const tk = g.tokuyaku && (doc.tk || {})[g.id];
+        if (tk) { extra.specs = '表面 契約書特約'; extra.burden = '入居者'; } else if (u) extra.specs = '表面';
+        out.push(mk(key, no, extra));
+        if (u) out.push(mk(key + ':u', no, { src, qty: u, specs: '裏面 反り防止のため', burden: '家主' }));
+        return;
+      }
       out.push(mk(key, no, extra));
     }));
     Object.keys(sel).forEach((key) => { if (key.startsWith('t:')) { const v = sel[key]; out.push(mk(key, Number(key.slice(2)), { src: 'search', qty: v.qty || 1 })); } });
-    (doc.free || []).forEach((f) => out.push({ key: f.id, no: null, name: f.name, unit: f.unit || '式', price: NUM(f.price), room: f.room || '', part: '', reason: '', material: '', specs: f.specs || '', qty: NUM(f.qty) || 1, burden: f.burden || '家主', src: 'free', cat: '', askPrice: !NUM(f.price) }));
+    (doc.free || []).forEach((f) => out.push({ key: f.id, no: null, name: f.name, unit: f.unit || '式', price: NUM(f.price), room: f.room || '', part: '', reason: '', material: '', specs: f.specs || '', qty: NUM(f.qty) || 1, burden: f.burden || defBurden(f.name, doc), src: 'free', cat: '', askPrice: !NUM(f.price) }));
     const over = doc.over || {}, del = doc.del || {};
     return out.filter((l) => !del[l.key]).map((l) => {
       const o = over[l.key];
@@ -190,14 +262,17 @@
   // 押したのに数字が空で、見積の行にならないもの(床のCF・CF重ね・FTの㎡、ワックスの㎡など)。buildLines と同じ条件
   function waiting(doc) {
     const out = [];
+    if (!doc.shuzen && doc.kodate && !NUM(doc.hcQty)) out.push({ hc: 1, what: 'ハウスクリーニング(戸建て)', unit: '㎡' });
     (doc.rooms || []).forEach((r, i) => {
+      facesOn(r).forEach((f) => { if (!NUM((r.fq || {})[f])) out.push({ room: r.name, i, what: '壁' + f + '面', unit: '㎡', f: 'fq-' + f }); });   // 面を押したのに㎡が空
+      if ((r.fs || []).includes('ア') && !NUM(r.acc)) out.push({ room: r.name, i, what: 'アクセント', unit: '㎡', f: 'acc' });
       if (!r.floor || NUM(r.floorQty)) return;
       if (r.floor === 'CF' && (r.name === 'トイレ' || r.name === '洗面所')) return;
-      out.push({ room: r.name, i, what: r.floor, unit: '㎡' });
+      out.push({ room: r.name, i, what: r.floor, unit: '㎡', f: 'floorQty' });
     });
     const sel = doc.sel || {};
     ALL_GROUPS.forEach((g) => g.opts.forEach((o) => {
-      const key = g.id + ':' + o.l; const v = sel[key];
+      const key = keyOf(g, o); const v = sel[key];
       if (v && o.qtyIn && !NUM(v.qty)) out.push({ key, what: g.t + ' ' + o.l, unit: o.qtyIn });
     }));
     return out;
@@ -209,6 +284,6 @@
   const TEIAN_CATS = new Set(['照明交換提案', '水回り設備交換提案', '化粧台交換提案', '電気工事提案', 'フローリング工事', '便座交換提案', 'シート施工提案', '浴室シート施工提案', 'エアコン交換提案', 'スイッチ・コンセント交換提案']);
   const teianCount = (lines) => lines.filter((l) => TEIAN_IDS.has(String(l.key).split(':')[0]) || TEIAN_CATS.has(l.cat)).length;
 
-  const API = { SIDE, MARU, TEIAN, FREQ, OPT, ALL_GROUPS, ROOM_HINT, TEIAN_CATS, baseMadori, hcItem, waxItem, defaultRooms, blankRoom, buildLines, waiting, totalOf, faceText, teianCount };
+  const API = { SIDE, MARU, TEIAN, SHUZEN, FREQ, OPT, ALL_GROUPS, keyOf, ROOM_HINT, TEIAN_CATS, HC_KODATE, defBurden, baseMadori, hcItem, waxItem, defaultRooms, blankRoom, buildLines, waiting, totalOf, faceText, teianCount, ROOM_HINT_ALL, FACE4, facesOn, accOn, wallPart, isKashitsu, fieldOf, roomGet, roomSet, sumW, upM2, widthCalc, WALL_H };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.HD = API;
 })(typeof window !== 'undefined' ? window : globalThis);
