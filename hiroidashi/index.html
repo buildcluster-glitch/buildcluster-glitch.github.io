@@ -331,6 +331,29 @@ html:not(.wide) .ed .wrap{padding-bottom:0}
 .dense .ln>.lx{grid-column:3;grid-row:1;width:32px;height:32px;margin:0 2px;font-size:13px}
 .dense .ln>.edit{padding:0 8px 8px 28px}
 .dense .total{padding:6px 10px}
+/* 拾い出しだけの画面(2026-11-29 山田「右に見積もり常時表示じゃなくていい」「拾い出し特化のUIにしたい」)。
+   右の下書きは並べない。広い画面(iPad・PC)は html に big の印が付き、幅いっぱいを拾い出しに使う: 丸付け・提案は2列、内装の表は欄を広く */
+html.big .stage{max-width:900px;width:100%;margin:0 auto}
+html.big .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+html.big .cols>.col{min-width:0}
+html.big .cols>.col+.col{border-left:1.5px solid var(--ink)}
+html.big .room,html.big .ghead{grid-template-columns:minmax(120px,1.4fr) minmax(70px,1fr) 70px minmax(70px,1fr) 70px minmax(70px,1fr) minmax(70px,1fr);gap:6px;padding:5px 12px}
+html.big .gq,html.big .room>button.gf,html.big .room>button.gm{height:52px}
+html.big .gq{font-size:23px}
+html.big .gq.long{font-size:18px}
+html.big .gc>i{font-size:12px;top:4px;left:5px;gap:2px}
+html.big .pi{width:16px;height:16px}
+html.big .gc>.gq{padding-top:13px}
+html.big .room>button.gf{font-size:14px}
+html.big .room>button.gm{font-size:12px}
+html.big .room>button.gm.on{font-size:13px}
+html.big .mc{width:26px;height:26px}
+html.big .room>button.gn{min-height:52px}
+html.big .room>button.gn b{display:flex;align-items:center;gap:6px;font-size:16px}
+html.big .ri{width:26px;height:26px;margin:0;flex:none}
+html.big .room>button.gn span{font-size:12px}
+html.big .ghead{font-size:13px}
+html.big .ghead .pi{width:20px;height:20px}
 </style>
 </head>
 <body>
@@ -880,7 +903,15 @@ function panelMore() {
   <div class="row"><label class="lbl" for="memoBox">メモ(次回の段取りや気づいたこと。見積の行にはなりません)</label><textarea id="memoBox" class="txt" rows="3" data-doc="memo" placeholder="例: 延長コードがないとエアコンが使えない">${esc(R.doc.memo)}</textarea></div>
   <div class="row"><div class="lbl">この下書きを消す</div>${UI.confirmDel ? `<div class="opts"><button class="btn" data-act="delDraft">本当に消す</button><button class="btn" data-act="delCancel">やめる</button></div>` : `<div><button class="btn small" data-act="delAsk">消す</button></div>`}</div>`;
 }
-function groupsHtml(G) { let bi = 0; return G.map((g) => g.band ? `<div class="band" id="bd${bi++}">${esc(g.band)}</div>` : optRow(g)).join(''); }
+// 帯ごとのかたまりを、左右2つの列に分けて置く(広い画面では横に並び、狭い画面では縦に続く。帯の途中では分けない=紙のシートと同じ)
+function groupsHtml(G) {
+  let bi = 0; const blocks = [];
+  G.forEach((g) => { if (g.band || !blocks.length) blocks.push({ h: '', n: 0 }); const b = blocks[blocks.length - 1]; b.h += g.band ? `<div class="band" id="bd${bi++}">${esc(g.band)}</div>` : optRow(g); b.n += g.band ? 0.7 : 1 + Math.floor(((g.opts || []).length) / 6) * 0.6; });
+  const total = blocks.reduce((a, b) => a + b.n, 0); let cut = blocks.length, acc = 0, best = Infinity;
+  blocks.forEach((b, i) => { acc += b.n; const d = Math.abs(acc - total / 2); if (d < best) { best = d; cut = i + 1; } });
+  const col = (a) => `<div class="col">${a.map((b) => b.h).join('')}</div>`;
+  return `<div class="cols">${col(blocks.slice(0, cut))}${col(blocks.slice(cut))}</div>`;
+}
 function panelHtml() {
   if (UI.tab === 'rooms') return panelRooms();
   if (UI.tab === 'maru') return groupsHtml(maruGroups());
@@ -916,7 +947,7 @@ function draftHtml() {
 function footHtml() {
   const L = currentLines(); const W = HD.waiting(R.doc); const [sc, st] = statusInfo();
   const hasImg = planImgs().length > 0, marks = planMarkCount();
-  return `<button class="map" data-act="planOpen" aria-label="${hasImg ? '間取図を見る・書き込む' : '図を描く'}${marks ? '(書き込み ' + marks + ')' : ''}">${hasImg ? '間取図' : '図を'}<br>${marks ? '✎ ' + marks : (hasImg ? 'を見る' : '描く')}</button><div class="sum">下書き <b>${L.length}</b> 行${W.length ? `<span class="fwait">㎡待ち ${W.length}</span>` : ''}<br><span class="amt">税別 <b>${yen(HD.totalOf(L))}</b></span><span id="status" class="status ${sc}">${esc(statusText(sc, st))}</span></div>${UI.tab === 'draft' ? '<button class="btn only-narrow" data-act="send">入力を終える</button>' : '<button class="btn only-narrow" data-act="tab" data-v="draft">下書きを見る</button>'}`;
+  return `<button class="map" data-act="planOpen" aria-label="${hasImg ? '間取図を見る・書き込む' : '図を描く'}${marks ? '(書き込み ' + marks + ')' : ''}">${hasImg ? '間取図' : '図を'}<br>${marks ? '✎ ' + marks : (hasImg ? 'を見る' : '描く')}</button><div class="sum">下書き <b>${L.length}</b> 行${W.length ? `<span class="fwait">㎡待ち ${W.length}</span>` : ''}<br><span class="amt">税別 <b>${yen(HD.totalOf(L))}</b></span><span id="status" class="status ${sc}">${esc(statusText(sc, st))}</span></div>${UI.tab === 'draft' ? '<button class="btn only-narrow" data-act="send">入力を終える</button>' : '<button class="btn only-narrow" data-act="tab" data-v="draft">見積もりを見る</button>'}`;
 }
 // 物件の注意(赤い帯)。間取図は下の帯のボタンから大きく開く
 function infoHtml() {
@@ -1042,15 +1073,20 @@ function planAdd(pts) {
 window.addEventListener('resize', () => { if (UI.planShown) pvLayout(); });
 // 右に下書きが出る大きさ。スマホでは右の下書きを作らない(見えないのに押すたび作っていた)。
 // iPad は縦向きでも右に出す(幅740以上で、高さもある時。スマホの横向きは高さが無いので入らない)
-const WIDE = window.matchMedia('(min-width:881px), (min-width:740px) and (min-height:600px)');
-const setWide = () => { document.documentElement.classList.toggle('wide', WIDE.matches); };
+// 2026-11-29 山田「右に見積もり常時表示じゃなくていい」「拾い出し特化のUIにしたい」「見積もりを表示するとかで最後に確認できればおk」
+// → 右の下書きは並べない(side=1 の時だけ前の形)。広い画面(iPad・PC)は幅いっぱいを拾い出しに使う=html に「big」の印
+const SIDE = Q.get('side') === '1';
+const WIDE = window.matchMedia(SIDE ? '(min-width:881px), (min-width:740px) and (min-height:600px)' : 'not all');
+const BIG = window.matchMedia('(min-width:700px)');
+const setWide = () => { document.documentElement.classList.toggle('wide', WIDE.matches); document.documentElement.classList.toggle('big', !WIDE.matches && BIG.matches); };
+BIG.addEventListener('change', () => { setWide(); if (R && !bandRaf) bandRaf = requestAnimationFrame(markBand); });
 setWide();
 WIDE.addEventListener('change', () => {
   setWide(); if (!R || !$('draft')) return;
   if (WIDE.matches && UI.tab === 'draft') { UI.tab = 'rooms'; renderParts(); }   // 下書きのタブを見ている時に広くなったら、左が空にならないよう最初のタブへ(下書きは右に出る)
   else renderDraftOnly();
 });
-const TABS = [['rooms', '部屋・床'], ['maru', '清掃・補修'], ['teian', '提案'], ['more', '追加'], ['draft', '下書き']];
+const TABS = [['rooms', '部屋・床'], ['maru', '清掃・補修'], ['teian', '提案'], ['more', '追加'], ['draft', '見積もり']];
 const barSub = () => [DEMO && '見本', R.doc.shuzen && '修繕', R.doc.madori, R.doc.priceCol].filter(Boolean).join('・') || '間取り・元請けを選ぶ';
 // 歯車の中: 間取り・元請け・ロフト・内階段・アンペア・金額を隠す・つないでいる見積
 function setHtml() {
@@ -1072,12 +1108,14 @@ const roomListHtml = () => `${R.doc.rooms.map((r) => `<option value="${esc(r.nam
 // 帯へ飛ぶ見出し(丸付け・提案)。押した数を赤い数字で出す
 const BAND_SHORT = { 'スイッチ・コンセント交換提案(コスモ)': 'コスモ', '鏡磨き・エアコン洗浄': '鏡・エアコン', 'ワックス剥離・処分品': 'ワックス・処分', '消耗品交換': '消耗品', '火災警報器交換': '警報器', '水回り補修工事': '水回り', '交換・補修工事': '交換・補修', '塗装工事': '塗装', '大工工事': '大工', '照明交換提案': '照明', '水回り設備交換提案': '水栓', '化粧台交換提案': '化粧台', '電気工事提案': '電気', 'フローリング工事': 'フローリング', '便座交換提案': '便座', 'シート施工提案': 'シート', 'エアコン交換提案': 'エアコン交換' };
 const maruGroups = () => (R && R.doc && R.doc.shuzen) ? [...HD.SHUZEN, ...HD.MARU] : HD.MARU;   // 修繕の時だけ、一番上に出張費
+const isBig = () => document.documentElement.classList.contains('big');   // 広い画面で右の下書きを並べない時(丸付けが2列になる)
 const tabGroups = () => UI.tab === 'maru' ? maruGroups() : UI.tab === 'teian' ? HD.TEIAN : null;
 function jumpHtml() {
   const G = tabGroups(); if (!G) return '';
   const out = []; let cur = null;
   G.forEach((g) => { if (g.band) { cur = { t: g.band, n: 0 }; out.push(cur); } else if (cur && g.opts) g.opts.forEach((o) => { if (R.doc.sel[HD.keyOf(g, o)]) cur.n++; }); });
-  return out.map((b, i) => `<button data-act="jump" data-i="${i}" class="${(UI.band || 0) === i ? 'on' : ''}" title="${esc(b.t)}">${esc(BAND_SHORT[b.t] || b.t)}${b.n ? `<i>${b.n}</i>` : ''}</button>`).join('');
+  const onI = isBig() ? (jumpPick != null ? jumpPick : -1) : (UI.band || 0);
+  return out.map((b, i) => `<button data-act="jump" data-i="${i}" class="${onI === i ? 'on' : ''}" title="${esc(b.t)}">${esc(BAND_SHORT[b.t] || b.t)}${b.n ? `<i>${b.n}</i>` : ''}</button>`).join('');
 }
 const panelBody = () => UI.tab === 'draft' ? `<div class="only-narrow" id="draftNarrow">${draftHtml()}</div>` : panelHtml();
 // 画面の枠を作る(開いた時と、下書きを差し替えた時だけ)。押すたびに直すのは renderParts
@@ -1162,6 +1200,7 @@ function markBand() {
   const lim = stickyH() + 12; let cur = 0;
   document.querySelectorAll('#panel .band[id]').forEach((b, i) => { if (b.getBoundingClientRect().top <= lim) cur = i; });
   if (jumpPick != null && Math.abs(window.scrollY - jumpY) > 4) jumpPick = null;   // そのあと自分で送ったら、見ている帯に戻す
+  if (isBig()) cur = -1;   // 2列の時は「いま見ている帯」が1つに決まらない。押して飛んだ帯だけ光らせる
   if (jumpPick != null) cur = jumpPick;   // 押して飛んだ直後は、押した帯を光らせる(下の方の帯は一番上まで送れないため)
   UI.band = cur;
   [...j.children].forEach((c, i) => c.classList.toggle('on', i === cur));
