@@ -159,6 +159,9 @@
   // 過失(入居者負担)は面ごと(r.fk)。面ごとの印が無ければ、部屋の原因に「過失」があるかで決める(前の版の下書き)
   const isKashitsu = (r, f) => (r.fk && r.fk[f] != null) ? !!r.fk[f] : (r.reasons || []).some((x) => /過失/.test(x));
   const faceReason = (r, f) => isKashitsu(r, f) ? '過失(汚損破損)' : (r.reasons || []).filter((x) => !/過失/.test(x)).join('・');
+  // クロスカラーリング(張替えずに塗る・単価表344)も面ごと(r.fc = 面→印。全・東西南北・天)。同じ部屋で「東面は張替、ほかはカラーリング」が多い。アクセントは張替だけ
+  const CROSS_COLOR = 344;
+  const isColor = (r, f) => f !== 'ア' && !!(r.fc && r.fc[f]);
   const fieldOf = (f) => ({ '全': 'wall', '天': 'ceil', 'ア': 'acc', '床': 'floorQty' })[f] || ('fq:' + f);
   const roomGet = (r, f) => f.startsWith('fq:') ? ((r.fq || {})[f.slice(3)] || '') : (r[f] == null ? '' : r[f]);
   const roomSet = (r, f, v) => { if (f.startsWith('fq:')) (r.fq || (r.fq = {}))[f.slice(3)] = v; else r[f] = v; };
@@ -213,8 +216,8 @@
     if (!doc.shuzen) out.push(mk('auto:334', 334, { src: 'auto', room: '全室' }));
     (doc.rooms || []).forEach((r) => {
       const k = 'r:' + r.name + ':';
-      // クロスは1面1行。原因と負担は面ごと(過失の面だけ入居者)
-      const cross = (suffix, no, qty, f, part, material) => { const reason = faceReason(r, f); out.push(mk(k + suffix, no, { src: 'num', room: r.name, qty, part, reason, material, specs: [part, reason, material].filter(Boolean).join(' '), burden: isKashitsu(r, f) ? '入居者' : '家主' })); };
+      // クロスは1面1行。原因と負担は面ごと(過失の面だけ入居者)。カラーリングの印がある面は、張替(335・336)の代わりに 344。材料の字(無地量産クロス)は付けない
+      const cross = (suffix, no, qty, f, part, material) => { const col = isColor(r, f); const reason = faceReason(r, f); const mat = col ? '' : material; out.push(mk(k + suffix, col ? CROSS_COLOR : no, { src: 'num', room: r.name, qty, part, reason, material: mat, specs: [part, reason, mat].filter(Boolean).join(' '), burden: isKashitsu(r, f) ? '入居者' : '家主' })); };
       if (NUM(r.wall)) cross('w', 335, NUM(r.wall), '全', wallPart(r), '無地量産クロス');
       facesOn(r).forEach((f) => { const q = NUM((r.fq || {})[f]); if (q) cross('w:' + f, 335, q, f, '壁' + f + '面', '無地量産クロス'); });
       if (NUM(r.ceil)) cross('c', r.ceilType === 'ジプトン' ? 336 : 335, NUM(r.ceil), '天', '天井全面', '無地量産クロス');
@@ -292,6 +295,6 @@
   const TEIAN_CATS = new Set(['照明交換提案', '水回り設備交換提案', '化粧台交換提案', '電気工事提案', 'フローリング工事', '便座交換提案', 'シート施工提案', '浴室シート施工提案', 'エアコン交換提案', 'スイッチ・コンセント交換提案']);
   const teianCount = (lines) => lines.filter((l) => TEIAN_IDS.has(String(l.key).split(':')[0]) || TEIAN_CATS.has(l.cat)).length;
 
-  const API = { SIDE, MARU, TEIAN, SHUZEN, FREQ, OPT, ALL_GROUPS, keyOf, ROOM_HINT, TEIAN_CATS, HC_KODATE, HC_M2, HC_MEZO, hcM2Kind, isMezo, defBurden, baseMadori, hcItem, waxItem, defaultRooms, blankRoom, buildLines, waiting, totalOf, faceText, teianCount, ROOM_HINT_ALL, FACE4, facesOn, accOn, wallPart, isKashitsu, fieldOf, roomGet, roomSet, sumW, upM2, widthCalc, WALL_H };
+  const API = { SIDE, MARU, TEIAN, SHUZEN, FREQ, OPT, ALL_GROUPS, keyOf, ROOM_HINT, TEIAN_CATS, HC_KODATE, HC_M2, HC_MEZO, hcM2Kind, isMezo, defBurden, baseMadori, hcItem, waxItem, defaultRooms, blankRoom, buildLines, waiting, totalOf, faceText, teianCount, ROOM_HINT_ALL, FACE4, facesOn, accOn, wallPart, isKashitsu, CROSS_COLOR, isColor, fieldOf, roomGet, roomSet, sumW, upM2, widthCalc, WALL_H };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.HD = API;
 })(typeof window !== 'undefined' ? window : globalThis);
