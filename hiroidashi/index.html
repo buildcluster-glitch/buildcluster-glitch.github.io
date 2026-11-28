@@ -93,16 +93,25 @@ details .inner{padding:8px 12px;border-bottom:1px solid var(--line);display:grid
 /* 壁の張替面(全面・北面だけ…)。押すと下に選ぶ札が出る */
 .room>button.gm{display:block;width:100%;height:46px;min-height:0;border:1.5px dashed var(--line);border-radius:8px;background:transparent;font-size:11px;cursor:pointer;padding:0;color:var(--muted);min-width:0;text-align:center;line-height:1.15}
 .room>button.gm.on{border:2.5px solid var(--pen);color:var(--ink);font-weight:700;font-size:12px}
+/* 面のボタンの中の小さいコンパス・行の頭の部屋の絵(2026-11-28 山田「コンパスで方角を選んだり」「行ごとに部屋のアイコンいれたりとか」) */
+.mc{width:22px;height:22px;display:block;margin:0 auto 1px}
+.mc .ar{fill:none;stroke:var(--line);stroke-width:1.4;stroke-linecap:round}
+.mc .ar.on{stroke:var(--muted);stroke-width:2.6}
+.gm.on .mc .ar.on{stroke:var(--pen);stroke-width:3}
+.mc .nd{fill:var(--ink2)}
+.mc .sd{fill:var(--line)}
+.ri{display:block;width:19px;height:19px;margin:0 0 1px;color:var(--ink2)}   /* 絵は名前の上に(横に並べると、3文字の部屋名が折れる) */
+.room:focus-within .ri{color:var(--check)}
 /* 表の㎡の欄: 何の欄か(壁・天井・床・巾木)を、欄の左上に小さく出す。打っている欄は青い太枠、部屋の名前と見出しの同じ列にも青を付ける(2026-11-28 山田「壁を入力しているのか天井を入力しているのか分かりにくい」) */
 .gc{position:relative;display:block;min-width:0}
 .gc>i{position:absolute;z-index:1;top:3px;left:3px;display:flex;align-items:center;gap:1px;font-style:normal;font-size:10px;line-height:1;color:var(--ink2);pointer-events:none;white-space:nowrap}
-.pi{width:12px;height:12px;flex:none}   /* 部屋を横から見た絵。壁=左右、天井=上、床=下、巾木=壁の足元 を太く描く */
+.pi{width:14px;height:14px;flex:none}   /* 立方体の絵。壁=手前と横の面、天井=上の面、床=底の面、巾木=壁の足元の帯 を塗る */
 .gc>.gq{padding-top:12px}
 .gq.long{font-size:15px;letter-spacing:-.3px}
 @media (max-width:372px){.gq{font-size:17px}.gq.long{font-size:13px}}
 .gc:focus-within>.gq{border:3px solid var(--check);outline:0;animation:hdPop .2s ease-out,hdGlow 1.6s ease-in-out .2s infinite}
 .gc:focus-within>i{color:var(--check);font-weight:700}
-.gc:focus-within>i .pk{stroke-width:5}
+.gc:focus-within>i .pk{stroke:currentColor;stroke-width:1.5;stroke-linejoin:round}
 .room:focus-within>button.gn b{color:var(--check)}
 .ghead [data-h]{display:grid;justify-items:center;gap:1px;line-height:1.2;padding:2px 0;border-radius:6px}
 .ghead .pi{width:18px;height:18px}
@@ -290,6 +299,38 @@ html:not(.wide) .ed .wrap{padding-bottom:0}
 .rp img{object-fit:contain}
 .ovtabs{flex:none;display:flex;flex-wrap:wrap;gap:8px;padding:8px 12px;border-top:1px solid var(--line)}
 .ovtabs:empty{display:none}
+/* ===== 詰めた形(紙のシートに近い形)。2026-11-28 山田「いままでの表形式(手書きの表)もまとまっててみやすかった」「一つ一つの入力フォームがでかすぎるのかも」→「内装以外は新バージョンでおk」
+   丸付けの欄は1段: 名前の横に選ぶ言葉が並び、押すと丸が付く(紙の丸付けと同じ)。下書きの行は1行に。
+   内装(部屋の表・部屋を足す)にはかけない(内装は「行を充実させたい」=部屋の絵・欄の名前・方角のコンパス)。
+   html.dense は初めから付く。URL に dense=0 を付けると、前の大きい形で見られる(比べる時のため) */
+.dense .band{padding:2px 8px;font-size:13px}
+.dense .row.o{display:flex;flex-wrap:wrap;align-items:center;gap:0;padding:0 6px;min-height:38px}
+.dense .row.o>.ic{width:20px;height:20px;border-radius:0;background:none;flex:none;margin-right:3px;grid-row:auto;align-self:center}
+.dense .row.o>.ic svg{width:18px;height:18px}
+.dense .row.o>.lbl{font-size:13px;font-weight:700;color:var(--ink);flex:none;margin-right:5px;align-self:center}
+.dense .row.o>.opts{display:contents}
+.dense .row.o>.pick{flex:1 1 100%;margin:0 0 4px}
+.dense .row.o .optw{gap:2px}
+.dense .row.o .opt{min-height:36px;min-width:30px;padding:2px 5px;border-color:transparent;font-size:15px}
+.dense .row.o .opt.on{border:2.5px solid var(--pen);padding:1.5px 4.5px}
+.dense .row.o .opts>.optw:not(:last-child)::after{content:"・";color:var(--muted);margin:0 -3px}
+.dense .row.o .st button{width:34px;height:34px}
+.dense .row.o .st .cnt{min-width:34px;font-size:19px}
+.dense .row.o .qin input{height:34px;width:64px;font-size:18px}
+/* 下書きの行: 1行に 名前・金額・負担・消す を並べる */
+.dense .dhead{padding:5px 10px}
+.dense .ln{grid-template-columns:minmax(0,1fr) auto 36px;align-items:center}
+.dense .ln>button[data-act="line"]{grid-template-columns:16px minmax(0,1fr) auto;gap:0 5px;padding:5px 4px 5px 8px}
+.dense .ln .nm{font-size:14px;line-height:1.25}
+.dense .ln .sp{font-size:11px;line-height:1.25}
+.dense .ln .am{font-size:14px}
+.dense .ln .am small{font-size:11px}
+.dense .ln .ck{font-size:13px}
+.dense .ln>.lb{grid-column:2;grid-row:1;padding:0;align-self:center}
+.dense .ln>.lb button{min-height:34px;min-width:0;padding:0 6px;font-size:12px}
+.dense .ln>.lx{grid-column:3;grid-row:1;width:32px;height:32px;margin:0 2px;font-size:13px}
+.dense .ln>.edit{padding:0 8px 8px 28px}
+.dense .total{padding:6px 10px}
 </style>
 </head>
 <body>
@@ -322,6 +363,7 @@ const DB = { url: 'https://grbqpsunbuduvvgdntzc.supabase.co', key: 'sb_publishab
 const SB_LS = 'bc_sb_session';   // ログインはカレンダーと同じ入れ物(同じサイト=どれかでログインしていれば通る)
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.get('demo') === '1';
+if (Q.get('dense') !== '0') document.documentElement.classList.add('dense');   // 丸付けの欄と下書きの行は、紙のシートに近い詰めた形(dense=0 で前の大きい形)
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 const yen = (n) => '¥' + Math.round(Number(n) || 0).toLocaleString('ja-JP');
@@ -645,7 +687,7 @@ function renderBanner() { const el = $('banner'); if (el) el.innerHTML = bannerH
 function chips(act, name, vals, on) { return vals.map((v) => `<button class="opt ${on(v) ? 'on' : ''}" data-act="${act}" data-n="${esc(name)}" data-v="${esc(v)}" aria-pressed="${!!on(v)}">${esc(v)}</button>`).join(''); }
 function optRow(g) {
   if (g.band) return `<div class="band">${esc(g.band)}</div>`;
-  if (g.tag) { const cur = R.doc.tags[g.id] || []; return `<div class="row"><div class="lbl">${esc(g.t)}<span class="note"> (メモ)</span></div><div class="opts">${chips('tag', g.id, g.vals, (v) => cur.includes(v))}</div></div>`; }
+  if (g.tag) { const cur = R.doc.tags[g.id] || []; return `<div class="row o"><div class="lbl">${esc(g.t)}<span class="note"> (メモ)</span></div><div class="opts">${chips('tag', g.id, g.vals, (v) => cur.includes(v))}</div></div>`; }
   const by = byNo(R.doc.priceCol); let pick = '';
   const body = g.opts.map((o) => {
     const k = HD.keyOf(g, o); const on = R.doc.sel[k];
@@ -659,7 +701,7 @@ function optRow(g) {
   const ic = (window.HD_ICONS && HD_ICONS.html(g.id)) || '';   // 絵の印(icons.js)。何の欄かを、字を読まなくても分かるように
   // 襖: 契約書の特約で入居者負担の時は、表の行を入居者に(裏は反り止めなので家主のまま)
   const tk = (g.tokuyaku && g.opts.some((o) => R.doc.sel[HD.keyOf(g, o)])) ? `<button class="opt sm ${(R.doc.tk || {})[g.id] ? 'on' : ''}" data-act="tk" data-n="${esc(g.id)}" aria-pressed="${!!(R.doc.tk || {})[g.id]}" title="契約書の特約で入居者負担の時。表の行を入居者にします">特約(表は入居者)</button>` : '';
-  return `<div class="row${ic ? ' g' : ''}">${ic ? `<span class="ic">${ic}</span>` : ''}<div class="lbl">${esc(g.t)}</div><div class="opts">${body}${tk}</div>${pick}</div>`;
+  return `<div class="row o${ic ? ' g' : ''}">${ic ? `<span class="ic">${ic}</span>` : ''}<div class="lbl">${esc(g.t)}</div><div class="opts">${body}${tk}</div>${pick}</div>`;
 }
 const needFloorQty = (r) => !!r.floor && !(r.floor === 'CF' && (r.name === 'トイレ' || r.name === '洗面所'));   // sheet.js の waiting と同じ
 function roomSum(r) {
@@ -690,8 +732,16 @@ const FLOOR_LBL = { 'CF': 'CF', 'CF重ね': '重ね', 'FT': 'FT' };
 const TOUCH = window.matchMedia('(pointer:coarse)').matches;
 const kpUse = () => TOUCH && !UI.kpOff;   // 歯車の中の「キーボードで打つ」を押すと、端末のキーボードに戻せる(数字ボタンが合わない端末のための逃げ道)
 // 表の欄の絵: 部屋を横から見た形で、その欄の場所だけを太く描く(壁=左右・天井=上・床=下・巾木=壁の足元)。字を読まなくても、どの欄かが分かるように(2026-11-28 山田)
-const PART_D = { wall: 'M5 5v14M19 5v14', ceil: 'M5 5h14', floorQty: 'M5 19h14', haba: 'M5 13.5v5.5h4M19 13.5v5.5h-4' };
-const partIcon = (f) => PART_D[f] ? `<svg class="pi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" stroke-width="1.3" opacity=".4"/><path class="pk" d="${PART_D[f]}" stroke-width="3.8"/></svg>` : '';
+// 壁・天井・床・巾木の絵。部屋を立方体(斜めから見た箱)で描き、その面だけを塗る(壁=手前と横の面・天井=上の面・床=底の面・巾木=壁の足元の帯)。
+// 1つ目は四角い枠に太い線で「口壁」と字に見えた。2つ目は奥行きのある部屋の箱。3つ目=山田さんが貼った立方体の絵の形(2026-11-28「こういう形の方がよくない？」)
+const PART_EDGE = '<g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M3 8H16V21H3z"/><path d="M3 8L8 3H21L16 8"/><path d="M21 3V16L16 21"/></g>';
+const PART_D = {
+  wall: '<path class="pk" fill="currentColor" d="M3 8H16V21H3z"/><path fill="currentColor" opacity=".5" d="M16 8L21 3V16L16 21z"/>',
+  ceil: '<path class="pk" fill="currentColor" d="M3 8L8 3H21L16 8z"/>',
+  floorQty: '<path class="pk" fill="currentColor" d="M3 21H16L21 16H8z"/>',
+  haba: '<path fill="currentColor" opacity=".16" d="M3 8H16V21H3zM16 8L21 3V16L16 21z"/><path class="pk" fill="currentColor" d="M3 17.2H16V21H3zM16 17.2L21 12.2V16L16 21z"/>',
+};
+const partIcon = (f) => PART_D[f] ? `<svg class="pi" viewBox="0 0 24 24" aria-hidden="true">${PART_D[f]}${PART_EDGE}</svg>` : '';
 // 方角を選ぶ所の形: コンパス(北が上・西が左・東が右・南が下)。btn(f) = その方角のボタン(空なら「使えない」の印)。center = 真ん中に置くもの(無ければ針)
 const CP_DEG = { '北': 0, '東': 90, '南': 180, '西': 270 };
 function needleHtml(to, from, idle) { return `<svg class="cp-needle${idle ? ' idle' : ''}" viewBox="0 0 40 40" style="--to:${to}deg;--from:${from}deg" aria-hidden="true"><g><path d="M20 3.5l5.2 16.5H14.8z" fill="var(--pen)"/><path d="M20 36.5l5.2-16.5H14.8z" fill="var(--optline)"/><circle cx="20" cy="20" r="2.4" fill="var(--sheet)" stroke="var(--ink2)" stroke-width="1.2"/></g></svg>`; }
@@ -724,9 +774,27 @@ function wIn(r, i, k, lbl, ph, cls) {
 // 一覧表の下に出す、ひと押しの候補(いつもの数・天井と同じ・よくある)。押さない限り入らない
 // 壁の張替面。全面のほか「北面だけ」「北・東面」のように選べる(台所の北面だけ 10㎡、のような見積が多い・2026-11-28 山田)。壁の㎡は表の欄に打つ
 const wallFaces = (r) => HD.FACE4.filter((f) => (r.faces || []).includes(f));
+// 面のボタンの中の小さいコンパス(北が上)。丸い盤を4つの弧(北・東・南・西)に分け、真ん中に針。全面=4つの弧が灰色、選んだ面だけ=その向きの弧が赤。
+// 前は三角を4つ並べた形で、手裏剣に見えた(2026-11-28 山田「方角が手裏剣っぽい」)
+const MC_ARC = { 北: 'M6.15 4.51A9.5 9.5 0 0 1 17.85 4.51', 東: 'M19.49 6.15A9.5 9.5 0 0 1 19.49 17.85', 南: 'M17.85 19.49A9.5 9.5 0 0 1 6.15 19.49', 西: 'M4.51 17.85A9.5 9.5 0 0 1 4.51 6.15' };
+function miniCompass(fs) {
+  return `<svg class="mc" viewBox="0 0 24 24" aria-hidden="true">${Object.keys(MC_ARC).map((f) => `<path d="${MC_ARC[f]}" class="ar ${!fs.length || fs.includes(f) ? 'on' : ''}"/>`).join('')}<path class="nd" d="M12 6.6L14.1 12H9.9z"/><path class="sd" d="M12 17.4L9.9 12H14.1z"/></svg>`;
+}
 function faceBtn(r, i) {
   const fs = wallFaces(r); const lbl = !fs.length ? '全面' : fs.length >= 3 ? fs.length + '面' : fs.join('');
-  return `<button type="button" class="gm ${fs.length ? 'on' : ''}" data-act="faceOpen" data-i="${i}" aria-expanded="${UI.faceRow === i}" aria-label="${esc(r.name)}の壁の張替面: ${fs.length ? fs.join('・') + '面' : '全面'}。押すと、面を選ぶ札が出ます">${lbl}</button>`;
+  return `<button type="button" class="gm ${fs.length ? 'on' : ''}" data-act="faceOpen" data-i="${i}" aria-expanded="${UI.faceRow === i}" aria-label="${esc(r.name)}の壁の張替面: ${fs.length ? fs.join('・') + '面' : '全面'}。押すと、方角を選ぶコンパスが出ます">${miniCompass(fs)}${lbl}</button>`;
+}
+// 部屋の絵(行の頭に出す)。部屋の名前から決める。絵は icons.js のものを使い、無いもの(鍋・ベッド・廊下・四角い部屋)だけここに持つ
+const ROOM_SVG = {
+  pot: '<path d="M5 10.5h14v6a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 16.5z"/><path d="M2.8 12h2.2M19 12h2.2"/><path d="M9.5 7c0-1.1 1-1.3 1-2.4M14 7c0-1.1 1-1.3 1-2.4"/>',
+  bed: '<path d="M3 19V7.5"/><path d="M3 15.5h18V19"/><path d="M21 15.5v-2.3a2.2 2.2 0 0 0-2.2-2.2H10.5v4.5"/><circle cx="6.7" cy="12.3" r="1.6"/>',
+  hall: '<path d="M8.5 3.5L4 20.5M15.5 3.5l4.5 17"/><path d="M12 5v2.4M12 10.4v3M12 16.6v3.6"/>',
+  room: '<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 9.5h5.5"/>',
+};
+function roomIcon(name) {
+  const n = String(name || ''); const S = (window.HD_ICONS && HD_ICONS.SVG) || {};
+  const k = /玄関/.test(n) ? 'door' : /トイレ|WC|便所/i.test(n) ? 'toilet' : /洗面|脱衣/.test(n) ? 'vanity' : /浴室|風呂|UB/i.test(n) ? 'shower' : /CL|押入|収納|クローゼット|物入/i.test(n) ? 'fusuma' : /和室/.test(n) ? 'tatami' : /ロフト|階段/.test(n) ? 'step' : /台所|キッチン|DK/i.test(n) ? 'pot' : /廊下|ホール/.test(n) ? 'hall' : /洋室|居室|リビング|寝室/.test(n) ? 'bed' : 'room';
+  return `<svg class="ri" data-ri="${k}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ROOM_SVG[k] || S[k] || ROOM_SVG.room}</svg>`;
 }
 function hintsHtml(r, i, open) {
   const h = [];
@@ -770,7 +838,7 @@ const isKyoshitsu = (n) => /洋室|和室|LDK|DK|リビング|居室|ロフト/.
 // 部屋1つ=一覧表の1行(名前・壁・天井・床・巾木)。名前を押すと、その下に細かい指定が開く
 function roomHtml(r, i) {
   const open = UI.openRoom === r.name; const nf = needFloorQty(r); const hb = !!(r.floor || +r.haba > 0);
-  const rowHtml = `<button class="gn" data-act="openRoom" data-n="${esc(r.name)}" aria-expanded="${open}" title="押すと、細かい指定(1面ずつ・カラーリング・過失・ジプトン・見切)が開きます"><b>${esc(r.name)}<i aria-hidden="true">${open ? '▾' : '›'}</i></b><span>${esc(extraSum(r))}</span></button>${qIn(r, i, 'wall', '壁', '㎡', 'q', 'gq')}${faceBtn(r, i)}${qIn(r, i, 'ceil', '天井', '㎡', 'q', 'gq')}<button type="button" class="gf ${r.floor ? 'on' : ''}" data-act="floorCycle" data-i="${i}" aria-label="${esc(r.name)}の床: ${esc(r.floor || 'なし')}。押すと CF・CF重ね・FT・なし と替わります">${r.floor ? FLOOR_LBL[r.floor] || esc(r.floor) : '床'}</button>${nf ? qIn(r, i, 'floorQty', '床', '㎡', 'q', 'gq') : `<span class="gx">${r.floor ? '式' : ''}</span>`}${qIn(r, i, 'haba', '巾木', 'm', hb ? 'q' : 'x', 'gq')}<div class="rh">${hintsHtml(r, i, open)}</div>`;
+  const rowHtml = `<button class="gn" data-act="openRoom" data-n="${esc(r.name)}" aria-expanded="${open}" title="押すと、細かい指定(1面ずつ・カラーリング・過失・ジプトン・見切)が開きます"><b>${roomIcon(r.name)}${esc(r.name)}<i aria-hidden="true">${open ? '▾' : '›'}</i></b><span>${esc(extraSum(r))}</span></button>${qIn(r, i, 'wall', '壁', '㎡', 'q', 'gq')}${faceBtn(r, i)}${qIn(r, i, 'ceil', '天井', '㎡', 'q', 'gq')}<button type="button" class="gf ${r.floor ? 'on' : ''}" data-act="floorCycle" data-i="${i}" aria-label="${esc(r.name)}の床: ${esc(r.floor || 'なし')}。押すと CF・CF重ね・FT・なし と替わります">${r.floor ? FLOOR_LBL[r.floor] || esc(r.floor) : '床'}</button>${nf ? qIn(r, i, 'floorQty', '床', '㎡', 'q', 'gq') : `<span class="gx">${r.floor ? '式' : ''}</span>`}${qIn(r, i, 'haba', '巾木', 'm', hb ? 'q' : 'x', 'gq')}<div class="rh">${hintsHtml(r, i, open)}</div>`;
   if (!open) return `<div class="room">${rowHtml}</div>`;
   const faces = HD.facesOn(r); const acc = HD.accOn(r) || accentHere(r);
   const floorCalc = (UI.wcalc && nf) ? `<div class="frow"><div class="fh"><b>床 ${esc(r.floor)}</b></div><div class="fl">幅${wIn(r, i, '床', '床の幅', '3.6', 'w2')}×奥行${wIn(r, i, '床d', '奥行', '2.7', 'w2')}m</div><div class="calc" id="r${i}-c-床">${esc(HD.widthCalc(r, '床', R.doc.wallH).text)}</div></div>` : '';
