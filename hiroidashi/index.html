@@ -48,7 +48,7 @@ details>summary{cursor:pointer;min-height:40px;display:flex;align-items:center;p
 details .inner{padding:8px 12px;border-bottom:1px solid var(--line);display:grid;gap:8px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
 .plan-img{max-width:100%;max-height:60vh;display:block;margin:0 auto;background:#fff}
 .tabs{display:flex;position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--band)}
-.tabs button{flex:1 1 0;background:none;border:0;color:var(--band-ink);min-height:46px;font-size:14px;font-weight:700;cursor:pointer;position:relative;padding:4px 2px}
+.tabs button{flex:1 1 auto;white-space:nowrap;background:none;border:0;color:var(--band-ink);min-height:46px;font-size:14px;font-weight:700;cursor:pointer;position:relative;padding:4px 2px}
 .tabs button[aria-selected="true"]::after{content:"";position:absolute;left:12%;right:12%;bottom:5px;height:3px;background:var(--band-ink);border-radius:2px}
 .band{background:var(--grey);text-align:center;font-weight:700;font-size:14px;padding:6px 8px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .row{padding:8px 12px;border-bottom:1px solid var(--line);display:grid;gap:6px;min-width:0}
@@ -235,7 +235,7 @@ html:not(.wide) .ed .wrap{padding-bottom:0}
 </div>
 <div id="toast" role="status" hidden></div>
 <div class="ov" id="planOv" hidden></div>
-<script src="sheet.js?v=8"></script>
+<script src="sheet.js?v=9"></script>
 <script src="icons.js?v=4"></script>
 <script>
 'use strict';
@@ -688,7 +688,7 @@ function panelMore() {
   const by = byNo(R.doc.priceCol);
   const hits = q ? CAT.filter((c) => norm(c.name).includes(q)).slice(0, 15) : [];
   const pick = (no) => { const c = by[no]; if (!c) return ''; const on = R.doc.sel['t:' + no]; return `<button data-act="addItem" data-no="${no}"><span>${on ? '✓ ' : ''}${esc(c.name)}</span><span class="amt">${c.price == null ? '単価なし' : yen(c.price)}/${esc(c.unit)}</span></button>`; };
-  return `<div class="row"><label class="lbl" for="sbox">単価表から探す(全${CAT.length}項目)</label><input id="sbox" class="txt" placeholder="例: レジスター、包丁、ドアクローザー" value="${esc(UI.q)}" autocomplete="off" data-ui="q"><div class="res" id="sres">${hits.map((c) => pick(c.no)).join('')}${q && !hits.length ? '<div class="note">単価表にありません。下の欄に書いてください。</div>' : ''}</div></div>
+  return `${DEMO ? '<div class="row note">見本の値段は仮の数字です。本物の単価ではありません。</div>' : ''}<div class="row"><label class="lbl" for="sbox">単価表から探す(全${CAT.length}項目)</label><input id="sbox" class="txt" placeholder="例: レジスター、包丁、ドアクローザー" value="${esc(UI.q)}" autocomplete="off" data-ui="q"><div class="res" id="sres">${hits.map((c) => pick(c.no)).join('')}${q && !hits.length ? '<div class="note">単価表にありません。下の欄に書いてください。</div>' : ''}</div></div>
   <div class="row"><div class="lbl">シートにないけれど多い行</div><div class="res">${HD.FREQ.map(pick).join('')}</div></div>
   <div class="row"><div class="lbl">自由に書く(スマホのマイクで声でも入れられます)</div>
     <div class="free"><input id="fN" aria-label="内容" placeholder="内容" value="${esc(UI.fN)}" data-ui="fN"><input id="fQ" aria-label="数量" type="number" inputmode="decimal" value="${esc(UI.fQ)}" data-ui="fQ"><input id="fU" aria-label="単位" value="${esc(UI.fU)}" data-ui="fU"><input id="fP" aria-label="単価" type="number" inputmode="numeric" placeholder="単価" value="${esc(UI.fP)}" data-ui="fP"></div>
@@ -720,7 +720,7 @@ function draftHtml() {
   const W = HD.waiting(R.doc); const wText = W.map((w) => (w.room ? w.room + ' ' : '') + w.what).join('・');
   return `<div class="dhead"><span>見積に入る下書き</span><span>${L.length}行</span></div>${R.ankenId ? `<div class="row note" style="padding-top:4px;padding-bottom:4px;overflow-wrap:anywhere">つなぎ先の見積: ${linkedAnken() ? ankLabel(linkedAnken()) : esc(R.ankenId)}${Number(R.doc.hcMaeuke) > 0 ? '<br>前受HC(家主)あり → ハウスクリーニングは家主負担' : ''}</div>` : ''}
   ${W.length ? `<div class="warn ng"><div><b>㎡が空で、見積の行になっていません:</b> ${esc(wText)}</div><div class="opts"><button class="btn small" data-act="waitFix">㎡を入れる</button></div></div>` : ''}
-  ${L.map(lineHtml).join('') || '<div class="row note">まだ行がありません。部屋や丸付けの欄を押してください。</div>'}
+  ${L.map(lineHtml).join('') || '<div class="row note">まだ行がありません。「部屋・床」や「清掃・補修」の欄を押してください。</div>'}
   <div class="total"><span>合計(税別)</span><span class="amt">${yen(total)}</span></div>
   ${tags.length || R.doc.memo ? `<div class="row"><div class="lbl">メモ</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc([...tags, R.doc.memo].filter(Boolean).join('\n'))}</div></div>` : ''}
   ${planMarkCount() ? `<div class="row"><div class="lbl">間取図の書き込み</div><div><button class="btn small" data-act="planOpen">書き込みを見る(${planMarkCount()})</button></div></div>` : ''}
@@ -866,7 +866,7 @@ WIDE.addEventListener('change', () => {
   if (WIDE.matches && UI.tab === 'draft') { UI.tab = 'rooms'; renderParts(); }   // 下書きのタブを見ている時に広くなったら、左が空にならないよう最初のタブへ(下書きは右に出る)
   else renderDraftOnly();
 });
-const TABS = [['rooms', '部屋・床'], ['maru', '丸付け'], ['teian', '提案'], ['more', '追加'], ['draft', '下書き']];
+const TABS = [['rooms', '部屋・床'], ['maru', '清掃・補修'], ['teian', '提案'], ['more', '追加'], ['draft', '下書き']];
 const barSub = () => [DEMO && '見本', R.doc.shuzen && '修繕', R.doc.madori, R.doc.priceCol].filter(Boolean).join('・') || '間取り・元請けを選ぶ';
 // 歯車の中: 間取り・元請け・ロフト・内階段・アンペア・金額を隠す・つないでいる見積
 function setHtml() {
@@ -1204,7 +1204,7 @@ async function renderHome() {
   try { names = await Api.bukkenNames(); store.set('bukkenNames', names); } catch (e) { if (e.login) return; names = (await store.get('bukkenNames')) || []; }
   try { rows = await Api.list('recent'); } catch (e) { if (e.login) return; err = e.status === 404 ? '下書きの保存先がまだ準備できていません。' : '一覧を読めませんでした。電波を確認してください。'; }
   // 見本の入口: 物件名と号室を打たなくても、見本の部屋をひと押しで開ける(2026-11-28 山田「足して公開」)
-  const demoHead = !DEMO ? '' : `<div class="note" style="margin-top:6px">見本(練習用)です。ここで入れたものは、本物の台帳には入りません。</div>${(Api.samples || []).length ? `<div class="opts" style="margin:8px 0 2px">${Api.samples.map((x) => `<a class="btn" href="${qs({ bukken: x.bukken, room: x.room, anken: x.anken })}">${esc(x.label)}を開く</a>`).join('')}</div>` : ''}`;
+  const demoHead = !DEMO ? '' : `<div class="note" style="margin-top:6px">見本(練習用)です。値段は仮の数字で、本物の単価ではありません。ここで入れたものは、本物の台帳には入りません。</div>${(Api.samples || []).length ? `<div class="lbl" style="margin-top:10px">見本の部屋を開く</div><div class="opts" style="margin:4px 0 2px">${Api.samples.map((x) => `<a class="btn smp" href="${qs(Object.assign({ bukken: x.bukken, room: x.room || '' }, x.anken ? { anken: x.anken } : {}, x.motouke ? { motouke: x.motouke } : {}, x.madori ? { madori: x.madori } : {}))}">${esc(x.label)}</a>`).join('')}</div>` : ''}`;
   $('app').innerHTML = `<h1 style="font-size:18px;margin:0">スマホ見積もり</h1>${demoHead}
   <div class="box"><div class="dhead"><span>部屋を選んで始める</span></div>
     <form id="startForm" class="row" style="border:0"><label class="lbl" for="stB">物件名</label><input id="stB" class="txt" list="stL" required autocomplete="off"><datalist id="stL">${names.map((n) => `<option value="${esc(n)}">`).join('')}</datalist><label class="lbl" for="stR">号室</label><input id="stR" class="txt" autocomplete="off"><div class="opts" role="radiogroup" aria-label="工事"><label class="rk"><input type="radio" name="stK" value="" checked>原状回復</label><label class="rk"><input type="radio" name="stK" value="修繕工事">修繕</label></div><button class="btn pri" type="submit">始める</button></form></div>
@@ -1537,7 +1537,7 @@ $('loginForm').addEventListener('submit', async (e) => {
 async function boot() {
   try {
     if (DEMO) {
-      await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'demo.js?v=2'; s.onload = res; s.onerror = () => rej(new Error('見本のデータがありません')); document.head.appendChild(s); });
+      await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'demo.js?v=3'; s.onload = res; s.onerror = () => rej(new Error('見本のデータがありません')); document.head.appendChild(s); });
       Api = window.HD_DEMO_API;
     } else if (!session()) { showLogin(''); return; }
     purgeOld().catch(() => {});

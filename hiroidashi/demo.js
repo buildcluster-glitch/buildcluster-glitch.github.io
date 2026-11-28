@@ -9,8 +9,11 @@ const ANKEN={'E20261107_DEMO_0001':mkA('E20261107_DEMO_0001','102','見積作成
  'E20261101_DEMO_0004':mkA('E20261101_DEMO_0004','102','下書き',0,'2026-11-01T01:00:00Z',{deleted:'true'}),
  'E20261103_DEMO_0005':mkA('E20261103_DEMO_0005','102','見積作成中',0,'2026-11-03T01:00:00Z',{bukken:'別のマンション'}),
  'E20261104_DEMO_0006':mkA('E20261104_DEMO_0006','102','見積作成中',5000,'2026-11-04T01:00:00Z',{koji:'修繕工事'}),
- 'E20261108_DEMO_0007':mkA('E20261108_DEMO_0007','201','見積作成中',0,'2026-11-08T01:00:00Z',{madori:'2DK'})};
-const BK={'見本マンション':{name:'見本マンション',type:'マンション',loft:'ー',accent:'洋室・西「SP0000」',cf:'トイレ・洗面所「HM-00000」',notes:'見本の注意書きです',memo:'',images:[{label:'102',driveId:'sb:photos/demo/plan'}],options:['1LDK','1K'],defaultMadori:'1LDK'}};
+ 'E20261108_DEMO_0007':mkA('E20261108_DEMO_0007','201','見積作成中',0,'2026-11-08T01:00:00Z',{madori:'2DK'}),
+ 'E20261109_DEMO_0008':mkA('E20261109_DEMO_0008','103','見積作成中',0,'2026-11-09T01:00:00Z',{madori:'1K'}),
+ 'E20261110_DEMO_0009':mkA('E20261110_DEMO_0009','2501','見積作成中',0,'2026-11-10T01:00:00Z',{bukken:'見本タワー',madori:'3LDK'})};
+const BK={'見本マンション':{name:'見本マンション',type:'マンション',loft:'ー',accent:'洋室・西「SP0000」',cf:'トイレ・洗面所「HM-00000」',notes:'見本です。値段は仮の数字で、本物の単価ではありません。',memo:'',images:[{label:'102',driveId:'sb:photos/demo/plan'}],options:['1LDK','1K'],defaultMadori:'1LDK'},
+ '見本タワー':{name:'見本タワー',type:'マンション',loft:'ー',accent:'ー',cf:'ー',notes:'見本です。値段は仮の数字で、本物の単価ではありません。',memo:'',images:[],options:['3LDK','2LDK'],defaultMadori:'3LDK'}};
 const PLAN='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 190"><rect width="420" height="190" fill="#fff"/><g fill="none" stroke="#111" stroke-width="3"><rect x="6" y="6" width="178" height="178"/><rect x="184" y="6" width="110" height="104"/><rect x="184" y="110" width="52" height="74"/><rect x="236" y="110" width="58" height="74"/><rect x="294" y="6" width="60" height="86"/><rect x="354" y="6" width="60" height="86"/><rect x="294" y="92" width="120" height="92"/></g><g font-family="sans-serif" font-size="15" fill="#111" text-anchor="middle"><text x="95" y="100">LDK 10帖</text><text x="239" y="62">洋室 6帖</text><text x="210" y="152">CL</text><text x="265" y="152">浴室</text><text x="324" y="54">洗面</text><text x="384" y="54">WC</text><text x="354" y="144">玄関</text></g></svg>');
 const ctl=window.__hdDemo=window.__hdDemo||{offline:sessionStorage.getItem('hd_demo_offline')==='1',log:[]};
 const pause=()=>new Promise((r,j)=>setTimeout(()=>ctl.offline?j(new TypeError('Failed to fetch')):r(),30));
@@ -37,7 +40,7 @@ function save(j){ctl.log.push(j.op);
 const copy=(x)=>JSON.parse(JSON.stringify(x));
 window.HD_DEMO_API={
  who(){return{email:'demo@example.com',role:'genba'}},
- samples:[{label:'1LDK の見本',bukken:'見本マンション',room:'102',anken:'E20261107_DEMO_0001'},{label:'2DK の見本',bukken:'見本マンション',room:'201',anken:'E20261108_DEMO_0007'}],
+ samples:[{label:'1K',bukken:'見本マンション',room:'103',anken:'E20261109_DEMO_0008'},{label:'1LDK',bukken:'見本マンション',room:'102',anken:'E20261107_DEMO_0001'},{label:'2DK',bukken:'見本マンション',room:'201',anken:'E20261108_DEMO_0007'},{label:'3LDK(タワーマンション)',bukken:'見本タワー',room:'2501',anken:'E20261110_DEMO_0009'},{label:'戸建て',bukken:'見本貸家',room:'',motouke:'株式会社見本不動産',madori:'4LDK'}],
  async myName(){return '見本 太郎'},
  async items(){await pause();return items},
  async anken(id){await pause();return ANKEN[id]||null},
