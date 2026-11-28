@@ -1203,7 +1203,9 @@ async function renderHome() {
   let names = [], rows = [], err = '';
   try { names = await Api.bukkenNames(); store.set('bukkenNames', names); } catch (e) { if (e.login) return; names = (await store.get('bukkenNames')) || []; }
   try { rows = await Api.list('recent'); } catch (e) { if (e.login) return; err = e.status === 404 ? '下書きの保存先がまだ準備できていません。' : '一覧を読めませんでした。電波を確認してください。'; }
-  $('app').innerHTML = `<h1 style="font-size:18px;margin:0">スマホ見積もり</h1>${DEMO ? '<div class="note" style="margin-top:6px">見本(練習用)です。ここで入れたものは、本物の台帳には入りません。</div>' : ''}
+  // 見本の入口: 物件名と号室を打たなくても、見本の部屋をひと押しで開ける(2026-11-28 山田「足して公開」)
+  const demoHead = !DEMO ? '' : `<div class="note" style="margin-top:6px">見本(練習用)です。ここで入れたものは、本物の台帳には入りません。</div>${(Api.samples || []).length ? `<div class="opts" style="margin:8px 0 2px">${Api.samples.map((x) => `<a class="btn" href="${qs({ bukken: x.bukken, room: x.room, anken: x.anken })}">${esc(x.label)}を開く</a>`).join('')}</div>` : ''}`;
+  $('app').innerHTML = `<h1 style="font-size:18px;margin:0">スマホ見積もり</h1>${demoHead}
   <div class="box"><div class="dhead"><span>部屋を選んで始める</span></div>
     <form id="startForm" class="row" style="border:0"><label class="lbl" for="stB">物件名</label><input id="stB" class="txt" list="stL" required autocomplete="off"><datalist id="stL">${names.map((n) => `<option value="${esc(n)}">`).join('')}</datalist><label class="lbl" for="stR">号室</label><input id="stR" class="txt" autocomplete="off"><div class="opts" role="radiogroup" aria-label="工事"><label class="rk"><input type="radio" name="stK" value="" checked>原状回復</label><label class="rk"><input type="radio" name="stK" value="修繕工事">修繕</label></div><button class="btn pri" type="submit">始める</button></form></div>
   ${local.length ? `<div class="box"><div class="dhead"><span>このスマホに残っている入力</span></div><div class="list">${local.map((d) => `<a class="card" href="${qs({ id: d.id })}"><b>${esc(d.bukken)} ${esc(d.room)}</b><span class="note">${isShuzenKoji(d.koji) ? '修繕 ・ ' : ''}まだ送れていません(${esc(when(d.savedAt))})</span></a>`).join('')}</div></div>` : ''}
@@ -1535,7 +1537,7 @@ $('loginForm').addEventListener('submit', async (e) => {
 async function boot() {
   try {
     if (DEMO) {
-      await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'demo.js'; s.onload = res; s.onerror = () => rej(new Error('見本のデータがありません')); document.head.appendChild(s); });
+      await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'demo.js?v=2'; s.onload = res; s.onerror = () => rej(new Error('見本のデータがありません')); document.head.appendChild(s); });
       Api = window.HD_DEMO_API;
     } else if (!session()) { showLogin(''); return; }
     purgeOld().catch(() => {});

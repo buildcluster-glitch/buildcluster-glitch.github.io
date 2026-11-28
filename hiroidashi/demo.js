@@ -37,6 +37,7 @@ function save(j){ctl.log.push(j.op);
 const copy=(x)=>JSON.parse(JSON.stringify(x));
 window.HD_DEMO_API={
  who(){return{email:'demo@example.com',role:'genba'}},
+ samples:[{label:'1LDK の見本',bukken:'見本マンション',room:'102',anken:'E20261107_DEMO_0001'},{label:'2DK の見本',bukken:'見本マンション',room:'201',anken:'E20261108_DEMO_0007'}],
  async myName(){return '見本 太郎'},
  async items(){await pause();return items},
  async anken(id){await pause();return ANKEN[id]||null},
