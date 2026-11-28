@@ -265,6 +265,7 @@
     if (!doc.shuzen && doc.kodate && !NUM(doc.hcQty)) out.push({ hc: 1, what: 'ハウスクリーニング(戸建て)', unit: '㎡' });
     (doc.rooms || []).forEach((r, i) => {
       facesOn(r).forEach((f) => { if (!NUM((r.fq || {})[f])) out.push({ room: r.name, i, what: '壁' + f + '面', unit: '㎡', f: 'fq-' + f }); });   // 面を押したのに㎡が空
+      if ((r.faces || []).some((x) => x !== '全') && !NUM(r.wall)) out.push({ room: r.name, i, what: wallPart(r), unit: '㎡', f: 'wall' });   // 表で張替面(北面だけ等)を選んだのに、壁の㎡が空
       if ((r.fs || []).includes('ア') && !NUM(r.acc)) out.push({ room: r.name, i, what: 'アクセント', unit: '㎡', f: 'acc' });
       if (!r.floor || NUM(r.floorQty)) return;
       if (r.floor === 'CF' && (r.name === 'トイレ' || r.name === '洗面所')) return;
