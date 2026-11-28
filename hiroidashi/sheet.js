@@ -115,6 +115,12 @@
   const HC_LOFT = { '1K': 306, '1R': 308, '1DK': 313, '1LDK': 310, '2K': 315, '2LDK': 318 };
   const HC_STAIR = { '1LDK': 311, '2DK': 311, '2LDK': 319, '3DK': 319, '3LDK': 323, '4DK': 323 };
   const HC_KODATE = 327;   // 戸建て・貸家のハウスクリーニング(㎡単価)。間取りの行は使わない
+  // 延べ床の㎡で入れるハウスクリーニング。デザイナーズ・テナントは見積の間取りの字で決める(物件の名前では決めない)。戸建ては doc.kodate
+  const HC_M2 = { '戸建て': HC_KODATE, 'デザイナーズ': 424, 'テナント': 406 };
+  const hcM2Kind = (doc) => { const m = String((doc && doc.madori) || ''); return /デザイナーズ/.test(m) ? 'デザイナーズ' : /テナント/.test(m) ? 'テナント' : (doc && doc.kodate) ? '戸建て' : ''; };
+  // メゾネット(1・2F使用)。間取りの字に「メゾネット」とある時だけ。単価表にあるのはこの4つ
+  const HC_MEZO = { '1K': 329, '1LDK': 330, '2LDK': 331, '3LDK': 332 };
+  const isMezo = (madori) => /メゾネット/.test(String(madori || ''));
   const WAX = { '1K': 252, '1R': 252, '1DK': 253, '1LDK': 254, '2K': 255, '2LDK': 256 };
   // 全面の㎡の「よくある値」(過去の見積の中央値・ばらつきが小さいものだけ。押さない限り入らない)
   const ROOM_HINT = {"2K":{"トイレ":{"wall":9.0,"ceil":2.0}},"1K":{"トイレ":{"wall":9.0,"ceil":2.0},"洋室":{"ceil":12.0},"台所":{"ceil":6.0}},"1LDK":{"トイレ":{"wall":9.0},"玄関":{"wall":14.0,"ceil":3.0}},"2LDK":{"トイレ":{"wall":9.0},"洗面所":{"wall":9.0}},"1DK":{"洋室":{"ceil":10.0}},"2DK":{"トイレ":{"wall":9.0}}};
@@ -122,8 +128,9 @@
   // 間取りによらず、過去の見積の7割以上がこの数だった欄(トイレ: 壁9㎡ 73%・天井2㎡ 80%・巾木4m 83%)。押さない限り入らない
   const ROOM_HINT_ALL = { 'トイレ': { wall: 9, ceil: 2, haba: 4 } };
 
-  const baseMadori = (m) => { const x = String(m || '').normalize('NFKC').toUpperCase().match(/^\d[RKDLS]+/); return x ? x[0].replace('S', '') : ''; };
-  const hcItem = (madori, loft, stair) => { const m = baseMadori(madori); if (!m) return null; if (stair && HC_STAIR[m]) return HC_STAIR[m]; if (loft && HC_LOFT[m]) return HC_LOFT[m]; return HC[m] || null; };
+  // 頭の空白と「メゾネット」は読み飛ばす(見積の間取りに「 1LDK～2DK+内階段」と空白が入っているものがある)
+  const baseMadori = (m) => { const x = String(m || '').normalize('NFKC').toUpperCase().replace(/^\s*(メゾネット)?\s*/, '').match(/^\d[RKDLS]+/); return x ? x[0].replace('S', '') : ''; };
+  const hcItem = (madori, loft, stair) => { const m = baseMadori(madori); if (!m) return null; if (isMezo(madori) && HC_MEZO[m]) return HC_MEZO[m]; if (stair && HC_STAIR[m]) return HC_STAIR[m]; if (loft && HC_LOFT[m]) return HC_LOFT[m]; return HC[m] || null; };
   const waxItem = (madori) => WAX[baseMadori(madori)] || null;
 
   function defaultRooms(madori) {
@@ -194,14 +201,14 @@
       const c = (no != null && by[no]) || {};
       const l = Object.assign({ key, no: no == null ? null : no, name: c.name || '', unit: c.unit || '式', price: c.price == null ? 0 : c.price, noPrice: no != null && c.price == null, room: c.room || '', part: '', reason: '', material: '', specs: '', qty: 1, burden: '家主', src: 'tap', cat: c.cat || '' }, o);
       if (!l.room && c.room) l.room = c.room;
-      if (!o || o.burden === undefined) l.burden = defBurden(l.name, doc);   // クロス(原因で決まる)など、負担を決めて渡された行はそのまま
+      if (!o || o.burden === undefined) l.burden = defBurden(key === 'auto:hc' ? 'ハウスクリーニング' : l.name, doc);   // クロス(原因で決まる)など、負担を決めて渡された行はそのまま。メゾネットの行は名前に「ハウスクリーニング」がないので鍵で見る
       return l;
     };
     const hc = hcItem(doc.madori, doc.loft, doc.stair);
-    // 戸建て・貸家(doc.kodate)は、間取りのハウスクリーニングを自動で入れない。延べ床の㎡を打った時だけ、㎡単価の行を入れる
+    // 戸建て・貸家(doc.kodate)と、間取りがデザイナーズ・テナントの時は、間取りのハウスクリーニングを自動で入れない。延べ床の㎡を打った時だけ、㎡単価の行を入れる
     // 修繕(doc.shuzen)は、ハウスクリーニングと建具・サッシ調整費を自動で入れない(原状回復だけの行)
     if (doc.shuzen) { /* 自動の行なし */ }
-    else if (doc.kodate) { if (NUM(doc.hcQty)) out.push(mk('auto:hc', HC_KODATE, { src: 'num', room: '全室', qty: NUM(doc.hcQty) })); }
+    else if (hcM2Kind(doc)) { if (NUM(doc.hcQty)) out.push(mk('auto:hc', HC_M2[hcM2Kind(doc)], { src: 'num', room: '全室', qty: NUM(doc.hcQty) })); }   // 戸建て・デザイナーズ・テナント
     else if (hc) out.push(mk('auto:hc', hc, { src: 'auto', room: '全室' }));
     if (!doc.shuzen) out.push(mk('auto:334', 334, { src: 'auto', room: '全室' }));
     (doc.rooms || []).forEach((r) => {
@@ -262,7 +269,7 @@
   // 押したのに数字が空で、見積の行にならないもの(床のCF・CF重ね・FTの㎡、ワックスの㎡など)。buildLines と同じ条件
   function waiting(doc) {
     const out = [];
-    if (!doc.shuzen && doc.kodate && !NUM(doc.hcQty)) out.push({ hc: 1, what: 'ハウスクリーニング(戸建て)', unit: '㎡' });
+    if (!doc.shuzen && hcM2Kind(doc) && !NUM(doc.hcQty)) out.push({ hc: 1, what: 'ハウスクリーニング(' + hcM2Kind(doc) + ')', unit: '㎡' });
     (doc.rooms || []).forEach((r, i) => {
       facesOn(r).forEach((f) => { if (!NUM((r.fq || {})[f])) out.push({ room: r.name, i, what: '壁' + f + '面', unit: '㎡', f: 'fq-' + f }); });   // 面を押したのに㎡が空
       if ((r.faces || []).some((x) => x !== '全') && !NUM(r.wall)) out.push({ room: r.name, i, what: wallPart(r), unit: '㎡', f: 'wall' });   // 表で張替面(北面だけ等)を選んだのに、壁の㎡が空
@@ -285,6 +292,6 @@
   const TEIAN_CATS = new Set(['照明交換提案', '水回り設備交換提案', '化粧台交換提案', '電気工事提案', 'フローリング工事', '便座交換提案', 'シート施工提案', '浴室シート施工提案', 'エアコン交換提案', 'スイッチ・コンセント交換提案']);
   const teianCount = (lines) => lines.filter((l) => TEIAN_IDS.has(String(l.key).split(':')[0]) || TEIAN_CATS.has(l.cat)).length;
 
-  const API = { SIDE, MARU, TEIAN, SHUZEN, FREQ, OPT, ALL_GROUPS, keyOf, ROOM_HINT, TEIAN_CATS, HC_KODATE, defBurden, baseMadori, hcItem, waxItem, defaultRooms, blankRoom, buildLines, waiting, totalOf, faceText, teianCount, ROOM_HINT_ALL, FACE4, facesOn, accOn, wallPart, isKashitsu, fieldOf, roomGet, roomSet, sumW, upM2, widthCalc, WALL_H };
+  const API = { SIDE, MARU, TEIAN, SHUZEN, FREQ, OPT, ALL_GROUPS, keyOf, ROOM_HINT, TEIAN_CATS, HC_KODATE, HC_M2, HC_MEZO, hcM2Kind, isMezo, defBurden, baseMadori, hcItem, waxItem, defaultRooms, blankRoom, buildLines, waiting, totalOf, faceText, teianCount, ROOM_HINT_ALL, FACE4, facesOn, accOn, wallPart, isKashitsu, fieldOf, roomGet, roomSet, sumW, upM2, widthCalc, WALL_H };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.HD = API;
 })(typeof window !== 'undefined' ? window : globalThis);

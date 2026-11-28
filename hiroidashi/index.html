@@ -240,7 +240,7 @@ html:not(.wide) .ed .wrap{padding-bottom:0}
 </div>
 <div id="toast" role="status" hidden></div>
 <div class="ov" id="planOv" hidden></div>
-<script src="sheet.js?v=10"></script>
+<script src="sheet.js?v=11"></script>
 <script src="icons.js?v=4"></script>
 <script>
 'use strict';
@@ -882,7 +882,8 @@ const TABS = [['rooms', '部屋・床'], ['maru', '清掃・補修'], ['teian', 
 const barSub = () => [DEMO && '見本', R.doc.shuzen && '修繕', R.doc.madori, R.doc.priceCol].filter(Boolean).join('・') || '間取り・元請けを選ぶ';
 // 歯車の中: 間取り・元請け・ロフト・内階段・アンペア・金額を隠す・つないでいる見積
 function setHtml() {
-  const madoriChoices = [...new Set([...(Array.isArray((R.info || {}).options) ? R.info.options : []), '1K', '1R', '1DK', '1LDK', '2K', '2DK', '2LDK', '3K', '3DK', '3LDK', '4K', '4DK', '4LDK'].filter(Boolean))];
+  const madoriBase = [...new Set([...(Array.isArray((R.info || {}).options) ? R.info.options : []), '1K', '1R', '1DK', '1LDK', '2K', '2DK', '2LDK', '3K', '3DK', '3LDK', '4K', '4DK', '4LDK', 'メゾネット1K', 'メゾネット1LDK', 'メゾネット2LDK', 'メゾネット3LDK', 'デザイナーズ', 'テナント'].filter(Boolean))];
+  const madoriChoices = R.doc.madori && !madoriBase.includes(R.doc.madori) ? [R.doc.madori, ...madoriBase] : madoriBase;   // 今の間取りが一覧にない時(見積の「1K+ロフト」など)は頭に足して、選ばれた形で見せる
   const col = R.doc.priceCol;
   return `<div class="sub" style="overflow-wrap:anywhere"><b style="color:var(--ink)">${esc(R.bukken)} ${esc(R.room)}</b>　${esc(R.motouke || '')}${R.koji ? ' ・ ' + esc(R.koji) : ''}</div>
     <div class="opts" style="gap:6px">
@@ -893,7 +894,8 @@ function setHtml() {
     <div id="linkIn">${linkedHtml()}</div>`;
 }
 const colWarnHtml = () => (R.doc.priceCol ? '' : '<div class="warn">元請けを選ぶと金額が出ます。項目と数量はこのまま入れられます。</div>')
-  + (R.doc.kodate && !R.doc.shuzen ? `<div class="warn ${+R.doc.hcQty > 0 ? '' : 'ng'}"><div><b>戸建て・貸家です。</b> ハウスクリーニングは間取りではなく、延べ床の㎡で入れます。</div><div class="opts"><label class="qin">延べ床 <input id="hcQty" type="number" inputmode="decimal" min="0" step="0.5" value="${esc(R.doc.hcQty || '')}" data-doc="hcQty" aria-label="ハウスクリーニングの延べ床(㎡)" placeholder="?">㎡</label></div></div>` : '');
+  + (HD.hcM2Kind(R.doc) && !R.doc.shuzen ? `<div class="warn ${+R.doc.hcQty > 0 ? '' : 'ng'}"><div><b>${({ '戸建て': '戸建て・貸家です。', 'デザイナーズ': 'デザイナーズ物件です。', 'テナント': 'テナントです。' })[HD.hcM2Kind(R.doc)]}</b> ハウスクリーニングは間取りではなく、延べ床の㎡で入れます。</div><div class="opts"><label class="qin">延べ床 <input id="hcQty" type="number" inputmode="decimal" min="0" step="0.5" value="${esc(R.doc.hcQty || '')}" data-doc="hcQty" aria-label="ハウスクリーニングの延べ床(㎡)" placeholder="?">㎡</label></div></div>` : '')
+  + (!R.doc.shuzen && R.doc.madori && !HD.hcM2Kind(R.doc) && !HD.hcItem(R.doc.madori, R.doc.loft, R.doc.stair) ? `<div class="warn ng" id="hcNone"><b>間取り「${esc(R.doc.madori)}」では、ハウスクリーニングの行が自動で入りません。</b> 歯車の中で間取りを選び直すか、「追加」から入れてください。</div>` : '');   // 「メゾネット」だけ・「タワマン」など、単価表の行を決められない字
 const roomListHtml = () => `${R.doc.rooms.map((r) => `<option value="${esc(r.name)}">`).join('')}<option value="全室"><option value="各室"><option value="浴室"><option value="バルコニー">`;
 // 帯へ飛ぶ見出し(丸付け・提案)。押した数を赤い数字で出す
 const BAND_SHORT = { 'スイッチ・コンセント交換提案(コスモ)': 'コスモ', '鏡磨き・エアコン洗浄': '鏡・エアコン', 'ワックス剥離・処分品': 'ワックス・処分', '消耗品交換': '消耗品', '火災警報器交換': '警報器', '水回り補修工事': '水回り', '交換・補修工事': '交換・補修', '塗装工事': '塗装', '大工工事': '大工', '照明交換提案': '照明', '水回り設備交換提案': '水栓', '化粧台交換提案': '化粧台', '電気工事提案': '電気', 'フローリング工事': 'フローリング', '便座交換提案': '便座', 'シート施工提案': 'シート', 'エアコン交換提案': 'エアコン交換' };
@@ -1566,7 +1568,7 @@ $('loginForm').addEventListener('submit', async (e) => {
 async function boot() {
   try {
     if (DEMO) {
-      await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'demo.js?v=4'; s.onload = res; s.onerror = () => rej(new Error('見本のデータがありません')); document.head.appendChild(s); });
+      await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'demo.js?v=5'; s.onload = res; s.onerror = () => rej(new Error('見本のデータがありません')); document.head.appendChild(s); });
       Api = window.HD_DEMO_API;
     } else if (!session()) { showLogin(''); return; }
     purgeOld().catch(() => {});
