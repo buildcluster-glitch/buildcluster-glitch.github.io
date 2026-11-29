@@ -85,6 +85,7 @@ details .inner{padding:8px 12px;border-bottom:1px solid var(--line);display:grid
 .room>button.gn{width:auto;min-width:0;display:grid;justify-content:start;justify-items:start;align-content:center;gap:0;min-height:46px;padding:2px 0;text-align:left}
 .room>button.gn b{font-size:14px;max-width:100%;overflow-wrap:anywhere;line-height:1.2}
 .room>button.gn b i{font-style:normal;font-weight:400;color:var(--ink2);margin-left:3px}
+.room>button.gn b .nw{white-space:nowrap}
 .room>button.gn span{font-size:11px;text-align:left;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .room>button.gn span:empty{display:none}
 .gq{width:100%;height:46px;border:2px solid var(--optline);border-radius:8px;background:var(--sheet);text-align:center;font-family:var(--hand);font-weight:600;font-size:19px;color:var(--pen);padding:0 2px;min-width:0}
@@ -932,11 +933,13 @@ function stepLabel(i, el) {
   if (!n) return '閉じる';
   return (n.el && !n.room) ? `次: ${n.el.dataset.lbl} →` : `次: ${R.doc.rooms[n.i].name} →`;
 }
+// 表の部屋名: 終わりの「押入」「CL」などは、その言葉の途中で折らない(「洋室押/入」と折れていた → 「洋室/押入」。2026-11-29 山田「直して」)
+const roomNameHtml = (n) => { const m = /^(.+?)(CL|押入|収納|クローゼット|物入)$/i.exec(n); return `<bdi class="rn">${m ? `${esc(m[1])}<bdi class="nw">${esc(m[2])}</bdi>` : esc(n)}</bdi>`; };   // span にしない(名前の下の小さい字の決まり .gn span がかかるため)
 const isKyoshitsu = (n) => /洋室|和室|LDK|DK|リビング|居室|ロフト/.test(n) && !/CL|押入|収納|クローゼット/.test(n);
 // 部屋1つ=一覧表の1行(名前・壁・天井・床・巾木)。名前を押すと、その下に細かい指定が開く
 function roomHtml(r, i) {
   const open = UI.openRoom === r.name; const nf = needFloorQty(r); const hb = !!(r.floor || +r.haba > 0);
-  const rowHtml = `<button class="gn" data-act="openRoom" data-n="${esc(r.name)}" aria-expanded="${open}" title="押すと、細かい指定(1面ずつ・壁のカラーリング・過失・見切)が開きます"><b>${roomIcon(r.name)}${esc(r.name)}<i aria-hidden="true">${open ? '▾' : '›'}</i></b><span>${esc(extraSum(r))}</span></button>${qIn(r, i, 'wall', '壁', '㎡', 'q', 'gq')}${faceBtn(r, i)}${ceilBtn(r, i)}${qIn(r, i, 'ceil', '天井', '㎡', 'q', 'gq')}<button type="button" class="gf ${r.floor ? 'on' : ''}" data-act="floorCycle" data-i="${i}" aria-label="${esc(r.name)}の床: ${floorName(r.floor) || 'なし'}。押すと CF 貼替・CF 重張・FT 貼替・FT 重張・なし と替わります">${r.floor ? `<b>${floorKind(r.floor)}</b><small>${floorHow(r.floor)}</small>` : '床'}</button>${nf ? qIn(r, i, 'floorQty', '床', '㎡', 'q', 'gq') : `<span class="gx">${r.floor ? '1式' : ''}</span>`}${qIn(r, i, 'haba', '巾木', 'm', hb ? 'q' : 'x', 'gq')}${ioBtn(r, i)}${reasonBtn(r, i)}<div class="rh">${hintsHtml(r, i, open)}</div>`;
+  const rowHtml = `<button class="gn" data-act="openRoom" data-n="${esc(r.name)}" aria-expanded="${open}" title="押すと、細かい指定(1面ずつ・壁のカラーリング・過失・見切)が開きます"><b>${roomIcon(r.name)}${roomNameHtml(r.name)}<i aria-hidden="true">${open ? '▾' : '›'}</i></b><span>${esc(extraSum(r))}</span></button>${qIn(r, i, 'wall', '壁', '㎡', 'q', 'gq')}${faceBtn(r, i)}${ceilBtn(r, i)}${qIn(r, i, 'ceil', '天井', '㎡', 'q', 'gq')}<button type="button" class="gf ${r.floor ? 'on' : ''}" data-act="floorCycle" data-i="${i}" aria-label="${esc(r.name)}の床: ${floorName(r.floor) || 'なし'}。押すと CF 貼替・CF 重張・FT 貼替・FT 重張・なし と替わります">${r.floor ? `<b>${floorKind(r.floor)}</b><small>${floorHow(r.floor)}</small>` : '床'}</button>${nf ? qIn(r, i, 'floorQty', '床', '㎡', 'q', 'gq') : `<span class="gx">${r.floor ? '1式' : ''}</span>`}${qIn(r, i, 'haba', '巾木', 'm', hb ? 'q' : 'x', 'gq')}${ioBtn(r, i)}${reasonBtn(r, i)}<div class="rh">${hintsHtml(r, i, open)}</div>`;
   if (!open) return `<div class="room">${rowHtml}</div>`;
   const faces = HD.facesOn(r); const acc = HD.accOn(r) || accentHere(r);
   const floorCalc = (UI.wcalc && nf) ? `<div class="frow"><div class="fh"><b>床 ${floorName(r.floor)}</b></div><div class="fl">幅${wIn(r, i, '床', '床の幅', '3.6', 'w2')}×奥行${wIn(r, i, '床d', '奥行', '2.7', 'w2')}m</div><div class="calc" id="r${i}-c-床">${esc(HD.widthCalc(r, '床', R.doc.wallH).text)}</div></div>` : '';
