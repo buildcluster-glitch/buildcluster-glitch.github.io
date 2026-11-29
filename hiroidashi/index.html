@@ -331,13 +331,38 @@ html:not(.wide) .ed .wrap{padding-bottom:0}
 .dense .ln>.lx{grid-column:3;grid-row:1;width:32px;height:32px;margin:0 2px;font-size:13px}
 .dense .ln>.edit{padding:0 8px 8px 28px}
 .dense .total{padding:6px 10px}
+/* 行の右の「入・オ」と「原因」(2026-11-29)。狭い画面では行の2段目に並ぶ。広い画面(big)では巾木の右の列 */
+.io{display:flex;min-width:0;grid-column:1/span 2}
+.io button{flex:1 1 0;min-width:0;height:34px;padding:0;border:1.5px solid var(--line);background:var(--sheet);color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;line-height:1.1}
+.io button:first-child{border-radius:8px 0 0 8px}
+.io button:last-child{border-radius:0 8px 8px 0;margin-left:-1.5px}
+.io button.on{background:var(--grey);color:var(--ink);border-color:var(--optline);position:relative}
+.io button.on[data-v="入"]{background:var(--ngbg);color:var(--pen);border-color:var(--pen)}
+.io button.mix{color:var(--pen);border:1.5px dashed var(--pen);position:relative}
+.io small{display:block;font-size:9px;font-weight:400}
+.room>button.gr{grid-column:3/-1;display:flex;flex-wrap:nowrap;justify-content:flex-start;align-items:center;gap:0;width:100%;height:34px;min-height:0;padding:0 8px;border:1.5px dashed var(--line);border-radius:8px;background:transparent;font-size:12px;color:var(--ink2);cursor:pointer;text-align:left;min-width:0;overflow:hidden;white-space:nowrap}
+.room>button.gr .pre{font-style:normal;font-size:11px;font-weight:400;color:var(--muted);flex:none;margin-right:6px}
+.room>button.gr span{font:inherit;color:inherit;text-align:center}
+.room>button.gr span+span::before{content:"・"}
+.room>button.gr.on{border:2px solid var(--pen);color:var(--ink);font-weight:700}
+.room>button.gr.k{border:2px solid var(--pen);background:var(--ngbg);color:var(--pen);font-weight:700}
+.ghead .hx{display:none}
+.rsel .opt{min-height:40px}
 /* 拾い出しだけの画面(2026-11-29 山田「右に見積もり常時表示じゃなくていい」「拾い出し特化のUIにしたい」)。
    右の下書きは並べない。広い画面(iPad・PC)は html に big の印が付き、幅いっぱいを拾い出しに使う: 丸付け・提案は2列、内装の表は欄を広く */
 html.big .stage{max-width:900px;width:100%;margin:0 auto}
 html.big .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 html.big .cols>.col{min-width:0}
 html.big .cols>.col+.col{border-left:1.5px solid var(--ink)}
-html.big .room,html.big .ghead{grid-template-columns:minmax(120px,1.4fr) minmax(70px,1fr) 70px minmax(70px,1fr) 70px minmax(70px,1fr) minmax(70px,1fr);gap:6px;padding:5px 12px}
+html.big .room,html.big .ghead{grid-template-columns:minmax(100px,1.3fr) minmax(60px,1fr) 60px minmax(60px,1fr) 56px minmax(60px,1fr) minmax(60px,1fr) 72px 76px;gap:6px;padding:5px 12px}
+html.big .ghead .hx{display:block}
+html.big .io{grid-column:auto}
+html.big .io button{height:52px;font-size:15px}
+html.big .room>button.gr{grid-column:auto;display:grid;grid-template-columns:minmax(0,1fr);align-content:center;justify-items:center;gap:0;height:52px;padding:0 2px;font-size:13px;line-height:1.2;white-space:normal;text-align:center}
+html.big .room>button.gr .pre{display:none}
+html.big .room>button.gr span+span::before{content:none}
+html.big .room>button.gr.n2{font-size:12px}
+html.big .room>button.gr.n3{font-size:11px;line-height:1.1}
 html.big .gq,html.big .room>button.gf,html.big .room>button.gm{height:52px}
 html.big .gq{font-size:23px}
 html.big .gq.long{font-size:18px}
@@ -742,7 +767,7 @@ function extraSum(r) {
   if (+r.acc) a.push('ア' + r.acc); else if ((r.fs || []).includes('ア')) a.push('ア?');
   if (r.ceilType === 'ジプトン' && +r.ceil > 0) a.push('ジプトン');
   const cf = ['全', '天', ...HD.facesOn(r)].filter((f) => HD.isColor(r, f)); if (cf.length) a.push('カラー(' + cf.map((f) => f === '全' ? '壁' : f).join('・') + ')');   // カラーリングにした面
-  if (['全', '天', 'ア', ...HD.FACE4].some((f) => +HD.roomGet(r, HD.fieldOf(f)) > 0 && HD.isKashitsu(r, f))) a.push('過失');
+  // 過失は、行の右の「入・オ」「原因」に出る(2026-11-29)。ここには出さない
   if (r.miki) a.push('見切' + r.miki);
   return a.join(' ');
 }
@@ -803,6 +828,25 @@ const MC_ARC = { 北: 'M6.15 4.51A9.5 9.5 0 0 1 17.85 4.51', 東: 'M19.49 6.15A9
 function miniCompass(fs) {
   return `<svg class="mc" viewBox="0 0 24 24" aria-hidden="true">${Object.keys(MC_ARC).map((f) => `<path d="${MC_ARC[f]}" class="ar ${!fs.length || fs.includes(f) ? 'on' : ''}"/>`).join('')}<path class="nd" d="M12 6.6L14.1 12H9.9z"/><path class="sd" d="M12 17.4L9.9 12H14.1z"/></svg>`;
 }
+// 行の右の「入・オ」(入居者・オーナー)と「原因」(2026-11-29 山田「入・オ、原因も選べるように」)
+// 入・オは、その部屋のクロスの行(壁・天井・1面ずつ・アクセント)ぜんぶに効く。1面だけ・天井だけ入居者にするのは、部屋名を押して開く細かい指定で
+const IO_ALL = ['全', '天', 'ア', ...HD.FACE4];
+function ioState(r) {
+  const all = ['全', '天', ...HD.facesOn(r), ...(HD.accOn(r) ? ['ア'] : [])];
+  const live = all.filter((f) => +HD.roomGet(r, HD.fieldOf(f)) > 0); const ks = (live.length ? live : all).map((f) => HD.isKashitsu(r, f));
+  return ks.every(Boolean) ? 'in' : ks.some(Boolean) ? 'mix' : 'o';
+}
+function ioBtn(r, i) {
+  const s = ioState(r);
+  return `<div class="io" role="group" aria-label="${esc(r.name)}のクロスの負担"><button type="button" class="${s === 'in' ? 'on' : s === 'mix' ? 'mix' : ''}" data-act="io" data-i="${i}" data-v="入" aria-pressed="${s === 'in'}" aria-label="${esc(r.name)}のクロスは入居者の負担${s === 'mix' ? '(いまは一部の面だけ)' : ''}" title="入居者の負担(過失)">入${s === 'mix' ? '<small>一部</small>' : ''}</button><button type="button" class="${s === 'o' ? 'on' : ''}" data-act="io" data-i="${i}" data-v="オ" aria-pressed="${s === 'o'}" aria-label="${esc(r.name)}のクロスはオーナー(家主)の負担" title="オーナー(家主)の負担">オ</button></div>`;
+}
+const REASONS = ['経年変色', 'クラック', 'カビ・汚れ'];
+function reasonBtn(r, i) {
+  const s = ioState(r); const rs = (r.reasons || []).filter((x) => !/過失/.test(x));
+  const k = s === 'in'; const changed = !k && !(rs.length === 1 && rs[0] === '経年変色');
+  const body = k ? '<span>過失</span>' : rs.length ? rs.map((x) => `<span>${esc(x)}</span>`).join('') : '<span>なし</span>';
+  return `<button type="button" class="gr ${k ? 'k' : changed ? 'on' : ''} n${k ? 1 : Math.max(1, rs.length)}" data-act="reasonOpen" data-i="${i}" aria-expanded="${UI.reasonRow === i}" aria-label="${esc(r.name)}のクロスの原因: ${k ? '過失(入居者の負担)' : esc(rs.join('・') || 'なし')}。押すと、原因を選ぶ札が出ます"><i class="pre">原因</i>${body}</button>`;
+}
 function faceBtn(r, i) {
   const fs = wallFaces(r); const lbl = !fs.length ? '全面' : fs.length >= 3 ? fs.length + '面' : fs.join('');
   return `<button type="button" class="gm ${fs.length ? 'on' : ''}" data-act="faceOpen" data-i="${i}" aria-expanded="${UI.faceRow === i}" aria-label="${esc(r.name)}の壁の張替面: ${fs.length ? fs.join('・') + '面' : '全面'}。押すと、方角を選ぶコンパスが出ます">${miniCompass(fs)}${lbl}</button>`;
@@ -821,6 +865,7 @@ function roomIcon(name) {
 }
 function hintsHtml(r, i, open) {
   const h = [];
+  if (UI.reasonRow === i) h.push(`<div class="fsel rsel"><span>原因</span>${chips('reason', i, REASONS, (v) => (r.reasons || []).includes(v))}${ioState(r) === 'o' ? '' : '<span class="note">入居者の負担の行は「過失(汚損破損)」と入ります</span>'}</div>`);
   if (UI.faceRow === i) { const fs = wallFaces(r); const split = HD.facesOn(r); h.push(`<div class="fsel"><span>壁の張替面</span>${compassHtml(r.name + 'の壁の張替面', (f) => split.includes(f) ? '' : `<button type="button" class="opt sm ${fs.includes(f) ? 'on' : ''}" data-act="wface" data-i="${i}" data-v="${f}" aria-pressed="${fs.includes(f)}">${f}</button>`, `<button type="button" class="opt sm ${fs.length ? '' : 'on'}" data-act="wface" data-i="${i}" data-v="全" aria-pressed="${!fs.length}">全面</button>`)}${open ? '' : `<button type="button" class="hint" data-act="openRoom" data-n="${esc(r.name)}">東面と西面を別々の行にする・カラーリングにする ›</button>`}</div>`); } const nf = needFloorQty(r); const hi = HD.ROOM_HINT_ALL[r.name];
   const hb = (f, lbl) => { const v = hintOf(r, f); if (v && !(+HD.roomGet(r, f) > 0)) h.push(`<button type="button" class="hint" data-act="hint" data-i="${i}" data-f="${f}" data-v="${v}">${lbl} よくある ${v}</button>`); };
   if (hi && hi.wall && hi.ceil && !(+r.wall > 0) && !(+r.ceil > 0)) h.push(`<button type="button" class="hint" data-act="itsumo" data-i="${i}">いつもの数で入れる(壁${hi.wall}・天井${hi.ceil})</button>`);   // トイレ: 壁9・天井2
@@ -861,7 +906,7 @@ const isKyoshitsu = (n) => /洋室|和室|LDK|DK|リビング|居室|ロフト/.
 // 部屋1つ=一覧表の1行(名前・壁・天井・床・巾木)。名前を押すと、その下に細かい指定が開く
 function roomHtml(r, i) {
   const open = UI.openRoom === r.name; const nf = needFloorQty(r); const hb = !!(r.floor || +r.haba > 0);
-  const rowHtml = `<button class="gn" data-act="openRoom" data-n="${esc(r.name)}" aria-expanded="${open}" title="押すと、細かい指定(1面ずつ・カラーリング・過失・ジプトン・見切)が開きます"><b>${roomIcon(r.name)}${esc(r.name)}<i aria-hidden="true">${open ? '▾' : '›'}</i></b><span>${esc(extraSum(r))}</span></button>${qIn(r, i, 'wall', '壁', '㎡', 'q', 'gq')}${faceBtn(r, i)}${qIn(r, i, 'ceil', '天井', '㎡', 'q', 'gq')}<button type="button" class="gf ${r.floor ? 'on' : ''}" data-act="floorCycle" data-i="${i}" aria-label="${esc(r.name)}の床: ${esc(r.floor || 'なし')}。押すと CF・CF重ね・FT・なし と替わります">${r.floor ? FLOOR_LBL[r.floor] || esc(r.floor) : '床'}</button>${nf ? qIn(r, i, 'floorQty', '床', '㎡', 'q', 'gq') : `<span class="gx">${r.floor ? '式' : ''}</span>`}${qIn(r, i, 'haba', '巾木', 'm', hb ? 'q' : 'x', 'gq')}<div class="rh">${hintsHtml(r, i, open)}</div>`;
+  const rowHtml = `<button class="gn" data-act="openRoom" data-n="${esc(r.name)}" aria-expanded="${open}" title="押すと、細かい指定(1面ずつ・カラーリング・過失・ジプトン・見切)が開きます"><b>${roomIcon(r.name)}${esc(r.name)}<i aria-hidden="true">${open ? '▾' : '›'}</i></b><span>${esc(extraSum(r))}</span></button>${qIn(r, i, 'wall', '壁', '㎡', 'q', 'gq')}${faceBtn(r, i)}${qIn(r, i, 'ceil', '天井', '㎡', 'q', 'gq')}<button type="button" class="gf ${r.floor ? 'on' : ''}" data-act="floorCycle" data-i="${i}" aria-label="${esc(r.name)}の床: ${esc(r.floor || 'なし')}。押すと CF・CF重ね・FT・なし と替わります">${r.floor ? FLOOR_LBL[r.floor] || esc(r.floor) : '床'}</button>${nf ? qIn(r, i, 'floorQty', '床', '㎡', 'q', 'gq') : `<span class="gx">${r.floor ? '式' : ''}</span>`}${qIn(r, i, 'haba', '巾木', 'm', hb ? 'q' : 'x', 'gq')}${ioBtn(r, i)}${reasonBtn(r, i)}<div class="rh">${hintsHtml(r, i, open)}</div>`;
   if (!open) return `<div class="room">${rowHtml}</div>`;
   const faces = HD.facesOn(r); const acc = HD.accOn(r) || accentHere(r);
   const floorCalc = (UI.wcalc && nf) ? `<div class="frow"><div class="fh"><b>床 ${esc(r.floor)}</b></div><div class="fl">幅${wIn(r, i, '床', '床の幅', '3.6', 'w2')}×奥行${wIn(r, i, '床d', '奥行', '2.7', 'w2')}m</div><div class="calc" id="r${i}-c-床">${esc(HD.widthCalc(r, '床', R.doc.wallH).text)}</div></div>` : '';
@@ -882,7 +927,7 @@ function panelRooms() {
   const cpTo = UI.cpAng || 0; const cpFrom = (UI.cpT && Date.now() - UI.cpT < 400) ? (UI.cpPrev || 0) : cpTo;   // 方角を押した直後だけ、針が前の向きから回る
   const noKyo = !rooms.some((r) => /洋室|和室/.test(r.name) && !/CL|押入|収納/.test(r.name));
   const addBtn = (n, pre) => `<button class="btn small" data-act="addRoom" data-v="${n}"${pre ? ' data-hou="1"' : ''}>＋${pre ? esc(hou) : ''}${n}</button>`;
-  return `<div class="ghead"><button type="button" class="next" data-act="step">次へ →</button><span data-h="wall">${partIcon('wall')}壁㎡</span><span>面</span><span data-h="ceil">${partIcon('ceil')}天井㎡</span><span class="f2" data-h="floorQty">${partIcon('floorQty')}床㎡</span><span data-h="haba">${partIcon('haba')}巾木m</span></div>`
+  return `<div class="ghead"><button type="button" class="next" data-act="step">次へ →</button><span data-h="wall">${partIcon('wall')}壁㎡</span><span>面</span><span data-h="ceil">${partIcon('ceil')}天井㎡</span><span class="f2" data-h="floorQty">${partIcon('floorQty')}床㎡</span><span data-h="haba">${partIcon('haba')}巾木m</span><span class="hx">入・オ</span><span class="hx">原因</span></div>`
     + rooms.map(roomHtml).join('')
     + `<div class="row"><div class="lbl">部屋を足す${noKyo ? '<span class="note"> 居室は、方角を選んでから足します(例: 南 → 洋室)</span>' : ''}</div>
       <div class="cpwrap">${compassHtml('部屋の方角', (v) => chips('hou', 'hou', [v], (x) => hou === x), needleHtml(cpTo, cpFrom, !hou))}
@@ -935,7 +980,7 @@ function draftHtml() {
   const W = HD.waiting(R.doc); const wText = W.map((w) => (w.room ? w.room + ' ' : '') + w.what).join('・');
   return `<div class="dhead"><span>見積に入る下書き</span><span>${L.length}行</span></div>${R.ankenId ? `<div class="row note" style="padding-top:4px;padding-bottom:4px;overflow-wrap:anywhere">つなぎ先の見積: ${linkedAnken() ? ankLabel(linkedAnken()) : esc(R.ankenId)}${Number(R.doc.hcMaeuke) > 0 ? '<br>前受HC(家主)あり → ハウスクリーニングは家主負担' : ''}</div>` : ''}
   ${W.length ? `<div class="warn ng"><div><b>㎡が空で、見積の行になっていません:</b> ${esc(wText)}</div><div class="opts"><button class="btn small" data-act="waitFix">㎡を入れる</button></div></div>` : ''}
-  ${L.map(lineHtml).join('') || '<div class="row note">まだ行がありません。「部屋・床」や「清掃・補修」の欄を押してください。</div>'}
+  ${L.map(lineHtml).join('') || '<div class="row note">まだ行がありません。「内装工事」や「清掃・補修」の欄を押してください。</div>'}
   <div class="total"><span>合計(税別)</span><span class="amt">${yen(total)}</span></div>
   ${tags.length || R.doc.memo ? `<div class="row"><div class="lbl">メモ</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc([...tags, R.doc.memo].filter(Boolean).join('\n'))}</div></div>` : ''}
   ${planMarkCount() ? `<div class="row"><div class="lbl">間取図の書き込み</div><div><button class="btn small" data-act="planOpen">書き込みを見る(${planMarkCount()})</button></div></div>` : ''}
@@ -1086,7 +1131,7 @@ WIDE.addEventListener('change', () => {
   if (WIDE.matches && UI.tab === 'draft') { UI.tab = 'rooms'; renderParts(); }   // 下書きのタブを見ている時に広くなったら、左が空にならないよう最初のタブへ(下書きは右に出る)
   else renderDraftOnly();
 });
-const TABS = [['rooms', '部屋・床'], ['maru', '清掃・補修'], ['teian', '提案'], ['more', '追加'], ['draft', '見積もり']];
+const TABS = [['rooms', '内装工事'], ['maru', '清掃・補修'], ['teian', '提案'], ['more', '追加'], ['draft', '見積もり']];
 const barSub = () => [DEMO && '見本', R.doc.shuzen && '修繕', R.doc.madori, R.doc.priceCol].filter(Boolean).join('・') || '間取り・元請けを選ぶ';
 // 歯車の中: 間取り・元請け・ロフト・内階段・アンペア・金額を隠す・つないでいる見積
 function setHtml() {
@@ -1244,7 +1289,9 @@ function act(el) {
       focus = `[data-act="color"][data-i="${d.i}"][data-v="${cssv(d.v)}"]`; break; }
     case 'jipton': room.ceilType = room.ceilType === 'ジプトン' ? 'クロス' : 'ジプトン'; if (room.ceilType === 'ジプトン' && room.fc) delete room.fc['天']; focus = `[data-act="jipton"][data-i="${d.i}"]`; break;
     case 'kashitsu': setKashitsu(doc, room, d.v, !HD.isKashitsu(room, d.v)); focus = `[data-act="kashitsu"][data-i="${d.i}"][data-v="${cssv(d.v)}"]`; break;   // 入居者の過失は面ごと
-    case 'faceOpen': UI.faceRow = UI.faceRow === +d.i ? null : +d.i; dirty = false; focus = `[data-act="faceOpen"][data-i="${d.i}"]`; break;
+    case 'io': IO_ALL.forEach((f) => setKashitsu(doc, room, f, d.v === '入')); focus = `[data-act="io"][data-i="${d.i}"][data-v="${d.v}"]`; break;   // 入・オ: その部屋のクロスの行ぜんぶ
+    case 'reasonOpen': UI.reasonRow = UI.reasonRow === +d.i ? null : +d.i; if (UI.reasonRow != null) UI.faceRow = null; dirty = false; focus = `[data-act="reasonOpen"][data-i="${d.i}"]`; break;
+    case 'faceOpen': UI.faceRow = UI.faceRow === +d.i ? null : +d.i; if (UI.faceRow != null) UI.reasonRow = null; dirty = false; focus = `[data-act="faceOpen"][data-i="${d.i}"]`; break;
     case 'wface': {   // 壁の張替面: 全面 / 東西南北(いくつでも)。4面とも押したら全面に戻す
       let fs = wallFaces(room); if (d.v === '全') fs = []; else fs = fs.includes(d.v) ? fs.filter((x) => x !== d.v) : HD.FACE4.filter((f) => f === d.v || fs.includes(f));
       room.faces = (!fs.length || fs.length === 4) ? ['全'] : fs; focus = `[data-act="wface"][data-i="${d.i}"][data-v="${cssv(d.v)}"]`; break; }
