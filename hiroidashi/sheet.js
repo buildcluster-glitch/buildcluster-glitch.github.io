@@ -207,6 +207,9 @@
     if (/ハウスクリーニング|エアコン高圧洗浄|エアコンクリーニング/.test(it)) return (/ハウスクリーニング/.test(it) && Number(doc && doc.hcMaeuke) > 0) ? '家主' : '入居者';
     return '家主';
   };
+  // フロアタイルの貼替は、今の床を剥がす手間がかかる(2026-11-29 山田「FT貼替は剥がし手間があるから」「単価表も追加してほしい」)。
+  //   単価表に「フロアタイル貼替」の行(440)を足したので、額は単価表が持つ(このファイルに額は書かない)。重張はこれまでどおり 369 フロアタイル施工
+  const FT_HARIKAE = 440;
   // doc(押した内容)→ 見積の行。金額は by(項目番号→{name,unit,room,price})から。画面にもDBにもこの形で残す
   function buildLines(doc, by) {
     const out = [];
@@ -238,7 +241,7 @@
         else if (r.name === '洗面所') out.push(mk(k + 'f', 350, Object.assign({ src: 'tap', room: r.name }, floorSpec)));
         else if (NUM(r.floorQty)) out.push(mk(k + 'f', 345, Object.assign({ src: 'num', room: r.name, qty: NUM(r.floorQty) }, floorSpec)));
       } else if (r.floor === 'CF重ね' && NUM(r.floorQty)) out.push(mk(k + 'f', 346, Object.assign({ src: 'num', room: r.name, qty: NUM(r.floorQty) }, floorSpec)));
-      else if (r.floor === 'FT' && NUM(r.floorQty)) out.push(mk(k + 'f', 369, Object.assign({ src: 'num', room: r.name, qty: NUM(r.floorQty) }, floorSpec)));
+      else if (r.floor === 'FT' && NUM(r.floorQty)) { const has = !!by[FT_HARIKAE]; out.push(mk(k + 'f', has ? FT_HARIKAE : 369, Object.assign({ src: 'num', room: r.name, qty: NUM(r.floorQty), part: '床全面', specs: '床全面 既存床材剥がし共' }, has ? {} : { askPrice: true }))); }   // 端末に残っている単価表が古くて 440 が無い時は、369 の行にして「単価を確認」を出す
       // フロアタイルの重ね貼り(2026-11-29 山田「CF・FTは貼替か重張」): 単価表の行は「フロアタイル施工」の1つだけなので同じ 369。摘要に「重ね貼り」と入れて分ける
       else if (r.floor === 'FT重ね' && NUM(r.floorQty)) out.push(mk(k + 'f', 369, { src: 'num', room: r.name, qty: NUM(r.floorQty), part: '床全面', specs: '床全面 重ね貼り' }));
       if (NUM(r.haba)) out.push(mk(k + 'h', 371, Object.assign({ src: 'num', room: r.name, qty: NUM(r.haba) }, floorSpec)));
@@ -309,6 +312,6 @@
   const TEIAN_CATS = new Set(['照明交換提案', '水回り設備交換提案', '化粧台交換提案', '電気工事提案', 'フローリング工事', '便座交換提案', 'シート施工提案', '浴室シート施工提案', 'エアコン交換提案', 'スイッチ・コンセント交換提案']);
   const teianCount = (lines) => lines.filter((l) => TEIAN_IDS.has(String(l.key).split(':')[0]) || TEIAN_CATS.has(l.cat)).length;
 
-  const API = { CEIL_KINDS, CEIL_NO, ceilKind, setCeilKind, floorName, SIDE, MARU, TEIAN, SHUZEN, FREQ, OPT, ALL_GROUPS, keyOf, ROOM_HINT, TEIAN_CATS, HC_KODATE, HC_M2, HC_MEZO, hcM2Kind, isMezo, defBurden, baseMadori, hcItem, waxItem, defaultRooms, blankRoom, buildLines, waiting, totalOf, faceText, teianCount, ROOM_HINT_ALL, FACE4, facesOn, accOn, wallPart, isKashitsu, CROSS_COLOR, isColor, fieldOf, roomGet, roomSet, sumW, upM2, widthCalc, WALL_H };
+  const API = { FT_HARIKAE, CEIL_KINDS, CEIL_NO, ceilKind, setCeilKind, floorName, SIDE, MARU, TEIAN, SHUZEN, FREQ, OPT, ALL_GROUPS, keyOf, ROOM_HINT, TEIAN_CATS, HC_KODATE, HC_M2, HC_MEZO, hcM2Kind, isMezo, defBurden, baseMadori, hcItem, waxItem, defaultRooms, blankRoom, buildLines, waiting, totalOf, faceText, teianCount, ROOM_HINT_ALL, FACE4, facesOn, accOn, wallPart, isKashitsu, CROSS_COLOR, isColor, fieldOf, roomGet, roomSet, sumW, upM2, widthCalc, WALL_H };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.HD = API;
 })(typeof window !== 'undefined' ? window : globalThis);

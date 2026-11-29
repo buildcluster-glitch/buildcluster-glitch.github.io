@@ -421,7 +421,7 @@ html.big .ghead .pi{width:20px;height:20px}
     <button type="button" data-kp="0" style="grid-column:span 2">0</button><button type="button" data-kp=".">.</button><button type="button" class="kpsub" data-kp="close">閉じる</button></div>
 </div></div>
 <div class="ov" id="planOv" hidden></div>
-<script src="sheet.js?v=13"></script>
+<script src="sheet.js?v=14"></script>
 <script src="icons.js?v=4"></script>
 <script>
 'use strict';
@@ -1919,7 +1919,7 @@ $('loginForm').addEventListener('submit', async (e) => {
 async function boot() {
   try {
     if (DEMO) {
-      await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'demo.js?v=5'; s.onload = res; s.onerror = () => rej(new Error('見本のデータがありません')); document.head.appendChild(s); });
+      await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'demo.js?v=6'; s.onload = res; s.onerror = () => rej(new Error('見本のデータがありません')); document.head.appendChild(s); });
       Api = window.HD_DEMO_API;
     } else if (!session()) { showLogin(''); return; }
     purgeOld().catch(() => {});
