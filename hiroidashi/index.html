@@ -540,7 +540,7 @@ async function dbJson(path, opts) {
 }
 const rpc = (fn, args) => dbJson('/rest/v1/rpc/' + fn, { method: 'POST', body: JSON.stringify(args), ms: 20000 });   // 保存は中身が大きいので長めに待つ(同じ番号で送り直せる)
 const enc = encodeURIComponent;
-const ANKEN_COLS = 'id,bukken,room,motouke,koji,status,total,created_at,priceCol:doc-%3Emeta-%3E%3EpriceCol,madori:doc-%3Emeta-%3Etaikyo-%3E%3Emadori,maeuke:doc-%3Emeta-%3Etaikyo-%3E%3EmaeukeHcOwner,deleted:doc-%3E%3Edeleted';   // maeuke = 前受HC(家主)。金額があれば、ハウスクリーニングは家主負担
+const ANKEN_COLS = 'id,bukken,room,motouke,koji,status,total,created_at,priceCol:doc-%3Emeta-%3E%3EpriceCol,madori:doc-%3Emeta-%3Etaikyo-%3E%3Emadori,maeuke:doc-%3Emeta-%3Etaikyo-%3E%3EmaeukeHcOwner,deleted:doc-%3E%3Edeleted,invoice:invoice_status';   // maeuke = 前受HC(家主)。金額があれば、ハウスクリーニングは家主負担
 const LIST_COLS = 'id,anken_id,bukken,room,koji,motouke,status,version,line_count,total,updated_at,updated_by,created_by,sent_at,sent_by,sent_version,entered_at,entered_by,entered_version';
 
 const RealApi = {
@@ -579,6 +579,8 @@ const RealApi = {
   save(j) { return rpc('hiroidashi_save', { p_operation_id: j.op, p_id: j.id, p_base_version: j.base, p_anken_id: j.anken || null, p_bukken: j.bukken, p_room: j.room, p_koji: j.koji || null, p_motouke: j.motouke || null, p_doc: j.doc, p_send: !!j.send, p_editor: j.editor || '' }); },
   del(j) { return rpc('hiroidashi_delete', { p_operation_id: j.op, p_id: j.id, p_base_version: j.base, p_editor: j.editor || '' }); },
   mark(j) { return rpc('hiroidashi_mark_entered', { p_operation_id: j.op, p_id: j.id, p_done: j.done, p_editor: j.editor || '' }); },
+  // 台帳の見積につなぐ(anken が null なら、同じ物件・号室の開いている見積を探し、無ければ行なしの見積を台帳に作る)。DB の関数は、まだ本番に当てていない(CAN_NEW_ANKEN)
+  linkAnken(j) { return rpc('hiroidashi_link_anken', { p_operation_id: j.op, p_id: j.id, p_anken_id: j.anken || null, p_meta: j.meta || {}, p_editor: j.editor || '' }); },
   async planUrls(refs) {
     const paths = refs.filter((r) => /^sb:photos\//.test(r)).map((r) => r.slice('sb:photos/'.length)); if (!paths.length) return {};
     const arr = await dbJson('/storage/v1/object/sign/photos', { method: 'POST', body: JSON.stringify({ expiresIn: 3600, paths }) });
@@ -688,7 +690,7 @@ async function pushNow(send) {
       const result = res && res.result;
       if (result === 'applied') {
         R.version = res.version;
-        if (job.send) { R.status = 'sent'; R.sentVersion = res.version; R.sentAt = new Date().toISOString(); R.sendAfter = false; toast('入力を終えました'); }
+        if (job.send) { R.status = 'sent'; R.sentVersion = res.version; R.sentAt = new Date().toISOString(); R.sendAfter = false; toast(R.ankenId ? '台帳に登録しました' : '下書きを保存しました(台帳にはまだです)'); }
         if (R.seq === job.seq) R.dirty = false;
       } else if (result === 'stale_version') {
         R.conflict = { kind: 'stale', by: res.updated_by, at: res.updated_at, version: res.version };
@@ -740,8 +742,9 @@ function bannerCore() {
   if (c && c.kind === 'exists') return `<div class="warn ng"><div><b>この部屋の下書きが、もう保存されています。</b> どちらを残すか選んでください。</div><div class="opts"><button class="btn small" data-act="useExisting">そちらを開く(こちらの入力は消えます)</button><button class="btn small" data-act="overwriteExisting">自分の入力で上書きする</button></div></div>`;
   if (c && c.kind === 'deleted') return `<div class="warn ng"><div><b>この下書きは消されています。</b> 入力を残すなら新しい下書きとして保存します。</div><div class="opts"><button class="btn small" data-act="saveAsNew">新しい下書きにする</button></div></div>`;
   const readLink = `<a href="${qs({ id: R.id, read: '1' })}">見積に入れる画面を開く</a>`;
-  if (R.status === 'sent' && R.version && R.sentVersion && R.version > R.sentVersion) return `<div class="warn"><div>入力を終えた後に直しました。${readLink}</div></div>`;
-  if (R.status === 'sent') return `<div class="warn ok"><div>${esc(when(R.sentAt))} に入力を終えました。${R.enteredAt ? ` ${esc(R.enteredBy || '')}さんが見積に入れました。` : ` 戻ったら、自分で見積アプリに仕上げてください。${readLink}`}</div></div>`;
+  if (R.status === 'sent' && R.version && R.sentVersion && R.version > R.sentVersion) return `<div class="warn"><div>${R.ankenId ? '台帳に登録した' : '保存した'}後に直しました。もう一度「台帳に登録する」を押してください。${readLink}</div></div>`;
+  if (R.status === 'sent' && !R.ankenId) return `<div class="warn"><div>${esc(when(R.sentAt))} に下書きを保存しました。<b>台帳には、まだ登録していません。</b> ${readLink}</div><div class="opts"><button class="btn small" data-act="send">台帳に登録する</button></div></div>`;
+  if (R.status === 'sent') return `<div class="warn ok"><div>${esc(when(R.sentAt))} に台帳に登録しました。${R.enteredAt ? ` ${esc(R.enteredBy || '')}さんが見積に入れました。` : IMPORT_READY ? ' 見積アプリでこの見積を開いて「📱拾い出し 取り込む」を押すと、行が入ります。' : ` 行は、まだ見積アプリに自動では入りません。戻ったら、見ながら打ってください。${readLink}`}</div></div>`;
   return '';
 }
 function bannerHtml() {
@@ -1004,6 +1007,15 @@ function lineHtml(l) {
     <label>単価<input type="number" inputmode="numeric" value="${esc(l.price)}" data-line="${esc(l.key)}" data-prop="price"></label>
     <button class="btn small" data-act="delLine" data-k="${esc(l.key)}">消す</button></div>` : ''}</div>`;
 }
+// 「台帳に登録する」を押した時に、まだ見積につないでいなければ聞く札(候補から選ぶ/無ければ新しく作る/下書きだけ保存)
+function regAskHtml() {
+  if (!UI.askReg || !R || R.ankenId) return '';
+  const c = R.candidates; const kind = R.doc.shuzen ? '修繕の' : ''; const skip = `<button class="btn small" data-act="regSkip">下書きだけ保存する</button>`;
+  if (UI.regBusy) return `<div class="warn" role="alert" id="regAsk"><div><b>台帳に登録しています…</b></div></div>`;
+  if (c && c.length) return `<div class="warn" role="alert" id="regAsk"><div><b>台帳の、どの${kind}見積に登録しますか？</b> ${R.doc.shuzen ? '別の修繕' : '前の入居者'}の見積と間違えないよう、選んでください。</div><div class="opts">${c.map((a) => `<button class="btn small" data-act="regLink" data-v="${esc(a.id)}">${ankLabel(a)}</button>`).join('')}${skip}</div></div>`;
+  if (c) return `<div class="warn" role="alert" id="regAsk"><div><b>台帳に、この部屋の${kind}見積がありません。</b> ${CAN_NEW_ANKEN ? '新しく作って登録しますか？(行なしの見積ができます。行は見積アプリで入れます)' : '見積アプリで見積を作ってから、もう一度押してください。'}</div><div class="opts">${CAN_NEW_ANKEN ? '<button class="btn small pri" data-act="regNew">台帳に新しく作って登録する</button>' : ''}${skip}</div></div>`;
+  return `<div class="warn" role="alert" id="regAsk"><div><b>台帳を確かめられませんでした(電波が弱いようです)。</b> 下書きは手元に残っています。</div><div class="opts"><button class="btn small" data-act="regRetry">もう一度確かめる</button>${skip}</div></div>`;
+}
 function draftHtml() {
   const L = currentLines(); const total = HD.totalOf(L);
   const tags = Object.keys(R.doc.tags || {}).map((k) => { const g = [...HD.MARU, ...HD.TEIAN].find((x) => x.id === k); const v = R.doc.tags[k]; return (g && v && v.length) ? `${g.t}: ${v.join('・')}` : ''; }).filter(Boolean);
@@ -1018,12 +1030,13 @@ function draftHtml() {
   ${delCount ? `<div class="row"><button class="btn small" data-act="restoreDel">消した行を戻す(${delCount}行)</button></div>` : ''}
   ${(UI.askWait && W.length) ? `<div class="warn ng" role="alert"><div><b>㎡が空の所があります(${esc(wText)})。</b> このままだと見積の行になりません。</div><div class="opts"><button class="btn small" data-act="waitFix" id="waitAsk">㎡を入れる</button><button class="btn small" data-act="waitAnyway">このまま終える</button></div></div>` : ''}
   ${(UI.askTeian && !HD.teianCount(L)) ? `<div class="warn" role="alert"><div><b>${(R.doc.timing && R.doc.timing.teianSeenAt) ? '提案は0件です。' : '提案のタブをまだ開いていません。'}</b> このまま終えますか？</div><div class="opts"><button class="btn small" data-act="sendGoTeian">提案を見る</button><button class="btn small" data-act="sendAnyway">このまま終える</button></div></div>` : ''}
-  <div class="row" style="border:0"><p class="note" style="margin:0">本番の単価は、見積に入れるときに見積アプリで引き直します。負担は、行の下の「家主・入居者」で替えられます。行を押すと、部屋・数量・単価を直せます。</p><div class="opts"><button class="btn pri" data-act="send" id="sendBtn">入力を終える</button><button class="btn small" data-act="copy">文字でコピー</button></div></div>`;
+  ${regAskHtml()}
+  <div class="row" style="border:0"><p class="note" style="margin:0">本番の単価は、見積に入れるときに見積アプリで引き直します。負担は、行の下の「家主・入居者」で替えられます。行を押すと、部屋・数量・単価を直せます。</p><div class="opts"><button class="btn pri" data-act="send" id="sendBtn">台帳に登録する</button><button class="btn small" data-act="copy">文字でコピー</button></div></div>`;
 }
 function footHtml() {
   const L = currentLines(); const W = HD.waiting(R.doc); const [sc, st] = statusInfo();
   const hasImg = planImgs().length > 0, marks = planMarkCount();
-  return `<button class="map" data-act="planOpen" aria-label="${hasImg ? '間取図を見る・書き込む' : '図を描く'}${marks ? '(書き込み ' + marks + ')' : ''}">${hasImg ? '間取図' : '図を'}<br>${marks ? '✎ ' + marks : (hasImg ? 'を見る' : '描く')}</button><div class="sum">下書き <b>${L.length}</b> 行${W.length ? `<span class="fwait">㎡待ち ${W.length}</span>` : ''}<br><span class="amt">税別 <b>${yen(HD.totalOf(L))}</b></span><span id="status" class="status ${sc}">${esc(statusText(sc, st))}</span></div>${UI.tab === 'draft' ? '<button class="btn only-narrow" data-act="send">入力を終える</button>' : '<button class="btn only-narrow" data-act="tab" data-v="draft">見積もりを見る</button>'}`;
+  return `<button class="map" data-act="planOpen" aria-label="${hasImg ? '間取図を見る・書き込む' : '図を描く'}${marks ? '(書き込み ' + marks + ')' : ''}">${hasImg ? '間取図' : '図を'}<br>${marks ? '✎ ' + marks : (hasImg ? 'を見る' : '描く')}</button><div class="sum">下書き <b>${L.length}</b> 行${W.length ? `<span class="fwait">㎡待ち ${W.length}</span>` : ''}<br><span class="amt">税別 <b>${yen(HD.totalOf(L))}</b></span><span id="status" class="status ${sc}">${esc(statusText(sc, st))}</span></div>${UI.tab === 'draft' ? '<button class="btn only-narrow" data-act="send">台帳に登録する</button>' : '<button class="btn only-narrow" data-act="tab" data-v="draft">見積もりを見る</button>'}`;
 }
 // 物件の注意(赤い帯)。間取図は下の帯のボタンから大きく開く
 function infoHtml() {
@@ -1408,11 +1421,16 @@ function act(el) {
     case 'link': { const c = (R.candidates || []).find((x) => x.id === d.v); if (!c) return; applyAnken(c); R.ankenNote = ''; toast('見積とつなぎました'); break; }
     case 'send': {
       if (R.conflict) { toast('先に上の確認に答えてください'); return; }
+      if (UI.tab !== 'draft') { UI.tab = 'draft'; UI.band = 0; jumpPick = null; rerender(null); toPanelTop(); }   // 上の帯の「台帳に登録する」から押した時は、見積もりの画面へ移ってから聞く
       const lines = currentLines(); if (!lines.length) { toast('まだ行がありません'); return; }
       const W = HD.waiting(doc), wsig = JSON.stringify(W); if (W.length && UI.waitOk !== wsig) { UI.askWait = true; renderDraftOnly(); const b = $('waitAsk'); if (b) b.scrollIntoView({ block: 'nearest' }); return; }
       if (!HD.teianCount(lines) && !doc.teianOk) { UI.askTeian = true; const t = doc.timing || (doc.timing = {}); t.teianAsked = (t.teianAsked || 0) + 1; persistSoon(); renderDraftOnly(); const b = document.querySelector('[data-act="sendAnyway"]'); if (b) b.scrollIntoView({ block: 'nearest' }); return; }
-      markSent(); pushNow(true); return;
+      finishSend(); return;
     }
+    case 'regLink': { const c = (R.candidates || []).find((x) => x.id === d.v); if (!c || !isLiveAnken(c)) { toast('その見積は、いま選べません'); return; } applyAnken(c); R.ankenNote = ''; UI.askReg = false; R.dirty = true; markSent(); pushNow(true); rerender(null); return; }   // 候補から選んで、そのまま登録する
+    case 'regNew': regNew(); return;
+    case 'regSkip': UI.askReg = false; markSent(); pushNow(true); renderDraftOnly(); return;   // 台帳には入れず、下書きだけ保存する(あとで、もう一度「台帳に登録する」を押せる)
+    case 'regRetry': UI.regBusy = true; renderDraftOnly(); loadCandidates().then(() => { UI.regBusy = false; renderDraftOnly(); }); return;
     case 'waitFix': {   // ㎡が空の1つ目へ連れていく
       UI.askWait = false; const w = HD.waiting(doc)[0]; if (!w) { renderDraftOnly(); return; }
       if (w.hc) { renderParts(); const el = $('hcQty'); if (el) { el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); } return; }
@@ -1420,7 +1438,7 @@ function act(el) {
       renderParts(); const el = document.querySelector(focus); if (el) { el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); } return;
     }
     case 'waitAnyway': UI.askWait = false; UI.waitOk = JSON.stringify(HD.waiting(doc)); return act({ dataset: { act: 'send' } });
-    case 'sendAnyway': { doc.teianOk = true; UI.askTeian = false; const t = doc.timing || (doc.timing = {}); t.teianSkipped = true; markSent(); pushNow(true); renderDraftOnly(); return; }
+    case 'sendAnyway': { doc.teianOk = true; UI.askTeian = false; const t = doc.timing || (doc.timing = {}); t.teianSkipped = true; finishSend(); renderDraftOnly(); return; }
     case 'sendGoTeian': { UI.askTeian = false; UI.tab = 'teian'; const t = doc.timing || (doc.timing = {}); t.teianWent = true; if (!t.teianSeenAt) t.teianSeenAt = new Date().toISOString(); dirty = false; persistSoon(); UI.band = 0; jumpPick = null; rerender('.tabs [data-v="teian"]'); toPanelTop(); return; }
     case 'copy': copyText(); return;
     case 'delAsk': UI.confirmDel = true; dirty = false; focus = '[data-act="delDraft"]'; break;
@@ -1441,6 +1459,29 @@ function act(el) {
   if (say) toast(say);
 }
 function lineOf(k) { const l = currentLines().find((x) => x.key === k); return l ? [l.room, l.name].filter(Boolean).join(' ') + (Number(l.qty) > 1 ? ' ×' + l.qty : '') : ''; }   // 押した直後に「何が入ったか」を下に出す
+// 「台帳に登録する」の仕上げ: 見積につないであれば、そのまま登録。まだなら、どの見積に登録するかを聞く(regAskHtml)
+function finishSend() {
+  if (!R.ankenId) { UI.askReg = true; renderDraftOnly(); const b = $('regAsk'); if (b) b.scrollIntoView({ block: 'nearest' }); if (R.candidates === undefined || R.candidates === null) loadCandidates().then(() => { if (UI.askReg) renderDraftOnly(); }); return; }
+  UI.askReg = false; markSent(); pushNow(true);
+}
+// 台帳に見積が無い部屋: 行なしの見積を台帳に新しく作って、つないで登録する(同じ物件・号室の開いている見積があれば、それにつなぐ=二重に作らない)
+async function regNew() {
+  if (UI.regBusy || !R || R.ankenId) return; const cur = R; UI.regBusy = true; renderDraftOnly();
+  let res = null, err = null;
+  try { res = await Api.linkAnken({ op: rid('op', 6), id: R.id, anken: null, editor: editorName(), meta: { bukken: R.bukken, room: R.room, motouke: R.motouke || '', koji: R.koji || (R.doc.shuzen ? '修繕工事' : '原状回復工事'), madori: R.doc.madori || '', priceCol: R.doc.priceCol || '' } }); } catch (e) { err = e; }
+  UI.regBusy = false; if (R !== cur) return;
+  if (res && res.result === 'applied' && res.anken_id) {
+    const a = Object.assign({ status: '見積作成中', created_at: new Date().toISOString(), total: 0, koji: R.koji, bukken: R.bukken, room: R.room, motouke: R.motouke }, res.anken || {}, { id: res.anken_id });
+    R.candidates = [a, ...(R.candidates || []).filter((x) => x.id !== a.id)];
+    applyAnken(a); R.ankenNote = ''; UI.askReg = false; R.dirty = true; toast(res.created ? '台帳に新しい見積を作りました' : '前からある見積につなぎました'); markSent(); pushNow(true); rerender(null); return;
+  }
+  if (res && res.result === 'found_open' && Array.isArray(res.candidates) && res.candidates.length) {   // もう出した後の見積(提出済・受注など)が見つかった: 黙ってつながず、選んでもらう
+    const have = new Set((R.candidates || []).map((x) => x.id)); R.candidates = [...(R.candidates || []), ...res.candidates.filter((x) => !have.has(x.id))];
+    toast('台帳に、この部屋の見積が見つかりました。選んでください'); renderDraftOnly(); renderLink(); return;
+  }
+  const why = { anken_taken: 'この部屋の見積には、別の下書きがつながっています。見積アプリで確かめてください', bad_meta: ({ priceCol: '元請け(単価の列)が決まっていないため、台帳に作れません。歯車で元請けを選んでください', motouke: '元請けの正式な名前が分からないため、台帳に作れません。見積アプリで見積を作ってください' })[res && res.why] || '物件名か号室が空のため、台帳に作れませんでした' }[res && res.result];
+  toast(err ? '電波が弱く、台帳に作れませんでした。下書きは残っています' : (why || '台帳に作れませんでした(' + ((res && res.result) || '応答なし') + ')')); renderDraftOnly();
+}
 function markSent() { const t = R.doc.timing || (R.doc.timing = {}); const iso = new Date().toISOString(); if (!t.firstSentAt) t.firstSentAt = iso; t.lastSentAt = iso; }
 // クロスの行の鍵(r:部屋:w / :c / :a / :w:東)⇔ 部屋と面
 function crossKeyOf(doc, key) { const mf = String(key).match(/^r:(.*):w:([東西南北])$/), m = mf ? null : String(key).match(/^r:(.*):([wca])$/); const room = (mf || m) && doc.rooms.find((x) => x.name === (mf || m)[1]); return room ? { room, f: mf ? mf[2] : ({ w: '全', c: '天', a: 'ア' })[m[2]] } : null; }
@@ -1685,12 +1726,19 @@ async function flushOthers(currentId) {
 
 // ---- 下書きを開く -----------------------------------------------------------------------------
 const CLOSED = ['完了', '失注', 'キャンセル'];
+// 「台帳に登録する」(2026-11-30): 最後のボタンで、下書きを台帳の見積につなぐ。台帳に無い部屋は、行なしの見積を台帳に新しく作ってつなぐ。
+//   行と金額は、見積アプリがその見積を開いた時に「📱拾い出し 取り込む」で入れる(見積アプリ側・これから)。
+const CAN_NEW_ANKEN = true;   // 台帳に無い部屋を、ここから台帳に作れる(DB の hiroidashi_link_anken=migration 117 を 2026-11-30 に当てた)
+const IMPORT_READY = false;   // 見積アプリの「📱拾い出し 取り込む」が配られたら true(上の帯の字が替わる)
 const stripRoom = (r) => norm(String(r || '').replace(/号室$/, ''));
 const sameRoom = (a, b) => stripRoom(a) === stripRoom(b);
 const sameBukken = (a, b) => { const x = norm(a), y = norm(b); return !!x && !!y && (x === y || x.includes(y) || y.includes(x)); };
-const isLiveAnken = (a) => a && String(a.deleted) !== 'true' && !CLOSED.includes(a.status);
+const isLiveAnken = (a) => a && String(a.deleted) !== 'true' && !CLOSED.includes(a.status) && a.invoice !== '済';   // 完了・失注・キャンセル・請求済・消した見積は、つなぐ候補に出さない
 // 前の入居者の部屋の下書きを開かないよう、古いものは続きにしない
 function isShuzenKoji(k) { return /^修繕/.test(String(k || '')); }
+const kojiKind = (k) => { const x = String(k || '').trim(); return /^修繕/.test(x) ? '修繕' : /^原状回復/.test(x) ? '原状回復' : x; };   // DB の関数(hiroidashi_link_anken)と同じ分け方
+const draftKind = () => (R.doc.shuzen ? '修繕' : (kojiKind(R.koji) || '原状回復'));
+const sameKoji = (a) => { const k = kojiKind(a.koji), d = draftKind(); return k ? k === d : d === '原状回復'; };
 const recentRow = (d) => { const age = Date.now() - new Date(d.updated_at).getTime(); return age < (isShuzenKoji(d.koji) ? 14 : 60) * 864e5 && !(d.entered_at && age > 7 * 864e5); };   // 修繕は14日まで(同じ部屋に別の修繕が来るので短く)
 const recentLocal = (d) => !!(d.dirty || d.inflight) || (Date.now() - (d.savedAt || 0)) < 60 * 864e5;
 
@@ -1704,7 +1752,7 @@ function linkHtml() {
   if (R.ankenId) return note;
   const c = (R.candidates || []);
   if (c.length) return note + `<div class="warn"><div><b>この部屋の${R.doc.shuzen ? '修繕の' : ''}見積を選んでください。</b> ${R.doc.shuzen ? '別の修繕' : '前の入居者'}の見積と間違えないよう、自動ではつなぎません。まだなければ、このまま入力できます。</div><div class="opts">${ankBtns(c)}</div></div>`;
-  return note + (R.candidates ? `<div class="warn"><div>この部屋の開いている${R.doc.shuzen ? '修繕の' : ''}見積はありません。下書きだけ保存します。</div></div>` : '');
+  return note + (R.candidates ? `<div class="warn"><div>この部屋の開いている${R.doc.shuzen ? '修繕の' : ''}見積は、台帳にありません。${CAN_NEW_ANKEN ? '最後に「台帳に登録する」を押すと、新しく作れます。' : '下書きだけ保存します。'}</div></div>` : '');
 }
 // 歯車の中に出す分: つないでいる見積
 function linkedHtml() {
@@ -1719,7 +1767,7 @@ async function loadCandidates() {
   let list = null;
   try {
     const rows = await Api.candidates(room);
-    if (R && R.room === room) list = rows.filter((a) => isLiveAnken(a) && sameBukken(a.bukken, R.bukken) && sameRoom(a.room, R.room) && isShuzenKoji(a.koji) === !!R.doc.shuzen);   // 原状回復には原状回復の見積、修繕には修繕の見積だけ
+    if (R && R.room === room) list = rows.filter((a) => isLiveAnken(a) && sameBukken(a.bukken, R.bukken) && sameRoom(a.room, R.room) && sameKoji(a));   // 原状回復には原状回復の見積、修繕には修繕の見積だけ(リフォーム・外壁などは、同じ工事名の時だけ)
   } catch (e) { list = null; }
   if (candBusy === room) candBusy = null;
   if (!R || R.room !== room) return;
@@ -1924,7 +1972,7 @@ $('loginForm').addEventListener('submit', async (e) => {
 async function boot() {
   try {
     if (DEMO) {
-      await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'demo.js?v=7'; s.onload = res; s.onerror = () => rej(new Error('見本のデータがありません')); document.head.appendChild(s); });
+      await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'demo.js?v=8'; s.onload = res; s.onerror = () => rej(new Error('見本のデータがありません')); document.head.appendChild(s); });
       Api = window.HD_DEMO_API;
     } else if (!session()) { showLogin(''); return; }
     purgeOld().catch(() => {});

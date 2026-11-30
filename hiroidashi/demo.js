@@ -23,6 +23,9 @@ const ctl=window.__hdDemo=window.__hdDemo||{offline:sessionStorage.getItem('hd_d
 const pause=()=>new Promise((r,j)=>setTimeout(()=>ctl.offline?j(new TypeError('Failed to fetch')):r(),30));
 try{const s=sessionStorage.getItem('hd_demo_rows');if(s)JSON.parse(s).forEach(x=>rows.set(x.id,x));}catch(_){}
 const keep=()=>{try{sessionStorage.setItem('hd_demo_rows',JSON.stringify([...rows.values()]))}catch(_){}};
+// 見本の中で「台帳に新しく作った」見積(ページを開き直しても残す)
+try{const s=sessionStorage.getItem('hd_demo_anken');if(s)JSON.parse(s).forEach(a=>{ANKEN[a.id]=a});}catch(_){}
+const keepA=()=>{try{sessionStorage.setItem('hd_demo_anken',JSON.stringify(Object.values(ANKEN).filter(a=>a.createdFrom==='hiroidashi')))}catch(_){}};
 function save(j){ctl.log.push(j.op);
  if(ops.has(j.op))return ops.get(j.op);
  const done=(r)=>{ops.set(j.op,r);keep();return r};
@@ -59,6 +62,22 @@ window.HD_DEMO_API={
  async del(j){await pause();const r=rows.get(j.id);if(!r)return{result:'not_found'};if(r.version!==j.base)return{result:'stale_version',version:r.version,updated_by:r.updated_by,updated_at:r.updated_at};r.is_deleted=true;keep();return{result:'applied',id:j.id}},
  async mark(j){await pause();const r=rows.get(j.id);if(!r)return{result:'not_found'};r.entered_at=j.done?new Date().toISOString():null;r.entered_by=j.done?'事務 花子':null;r.entered_version=j.done?r.version:null;keep();return{result:'applied',id:j.id,version:r.version}},
  async planUrls(refs){const o={};(refs||[]).forEach(r=>{o[r]=r==='sb:photos/demo/plan201'?PLAN201:PLAN});return o},
+ async linkAnken(j){await pause();const m=j.meta||{};const cl=['完了','失注','キャンセル'],early=['下書き','見積作成中'];
+  const kind=(k)=>{const x=String(k||'').trim();return x.indexOf('修繕')===0?'修繕':x.indexOf('原状回復')===0?'原状回復':x};const want=kind(m.koji)||'原状回復';
+  const nb=(x)=>String(x||'').normalize('NFKC').split(' ').join('').split('　').join(''),rm=(x)=>String(x||'').replace(/号室$/,'');
+  const live=(a)=>!cl.includes(a.status)&&String(a.deleted)!=='true'&&a.invoice!=='済';
+  if(j.anken){const a=ANKEN[j.anken];if(!a)return{result:'anken_not_found'};if(!live(a))return{result:'anken_closed'};const r0=rows.get(j.id);if(r0){r0.anken_id=a.id;keep()}return{result:'applied',id:j.id,anken_id:a.id,created:false,linked:!!r0,anken:copy(a)}}
+  if(!m.bukken)return{result:'bad_meta',why:'bukken'};
+  const open=Object.values(ANKEN).filter(x=>nb(x.bukken)===nb(m.bukken)&&rm(x.room)===rm(m.room)&&live(x)&&kind(x.koji)&&kind(x.koji)===want).sort((p,q)=>String(q.created_at).localeCompare(String(p.created_at)));
+  let a=open.find(x=>early.includes(x.status))||null;
+  if(!a&&open.length)return{result:'found_open',candidates:copy(open)};
+  let created=false;
+  if(!a){if(!m.priceCol)return{result:'bad_meta',why:'priceCol'};
+   const d=new Date(),p=(n)=>String(n).padStart(2,'0');const id='E'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())+'_'+Math.random().toString(36).slice(2,6);
+   a={id,bukken:m.bukken,room:rm(m.room),motouke:m.motouke||'株式会社見本不動産',koji:m.koji||'原状回復工事',status:'見積作成中',total:0,created_at:d.toISOString(),priceCol:m.priceCol||'',madori:m.madori||'',deleted:null,createdFrom:'hiroidashi'};ANKEN[id]=a;keepA();created=true}
+  const r=rows.get(j.id);if(r){r.anken_id=a.id;keep()}
+  return{result:'applied',id:j.id,anken_id:a.id,created,linked:!!r,anken:copy(a)}},
+ _anken:ANKEN,
  _rows:rows,
 };
 })();
