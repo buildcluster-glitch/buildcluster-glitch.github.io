@@ -566,7 +566,7 @@ const RealApi = {
   async anken(id) { const r = await dbJson(`/rest/v1/anken?id=eq.${enc(id)}&select=${ANKEN_COLS}`); return r[0] || null; },
   async candidates(room) { const x = String(room || '').replace(/号室$/, ''); return dbJson(`/rest/v1/anken?room=in.(${enc('"' + x + '"')},${enc('"' + x + '号室"')})&select=${ANKEN_COLS}&order=created_at.desc&limit=60`); },
   async bukkenNames() { return (await dbJson('/rest/v1/bukken?select=name&order=name')).map((x) => x.name); },
-  async bukken(name) { const r = await dbJson(`/rest/v1/bukken?name=eq.${enc(name)}&select=name,type,loft,madori,accent,cf,notes,memo,images:doc-%3EmadoriImages,options:doc-%3EmadoriOptions,defaultMadori:doc-%3E%3EmadoriDefault`); return r[0] || null; },
+  async bukken(name) { const r = await dbJson(`/rest/v1/bukken?name=eq.${enc(name)}&select=name,type,loft,madori,motouke,accent,cf,notes,memo,images:doc-%3EmadoriImages,options:doc-%3EmadoriOptions,defaultMadori:doc-%3E%3EmadoriDefault`); return r[0] || null; },
   async draftByAnken(id) { const r = await dbJson(`/rest/v1/genba_hiroidashi?anken_id=eq.${enc(id)}&select=*`); return r[0] || null; },
   // 同じ部屋でも、原状回復と修繕は別の下書き(shuzen=true なら工事名が「修繕…」のものだけ、false ならそれ以外)
   async draftByPlace(b, room, shuzen) { const kind = shuzen ? `&koji=like.${enc('修繕*')}` : `&or=(koji.is.null,koji.not.like.${enc('修繕*')})`; const r = await dbJson(`/rest/v1/genba_hiroidashi?bukken=eq.${enc(b)}&room=eq.${enc(room)}${kind}&order=updated_at.desc&limit=1&select=*`); return r[0] || null; },
@@ -1013,6 +1013,7 @@ function regAskHtml() {
   const c = R.candidates; const kind = R.doc.shuzen ? '修繕の' : ''; const skip = `<button class="btn small" data-act="regSkip">下書きだけ保存する</button>`;
   if (UI.regBusy) return `<div class="warn" role="alert" id="regAsk"><div><b>台帳に登録しています…</b></div></div>`;
   if (c && c.length) return `<div class="warn" role="alert" id="regAsk"><div><b>台帳の、どの${kind}見積に登録しますか？</b> ${R.doc.shuzen ? '別の修繕' : '前の入居者'}の見積と間違えないよう、選んでください。</div><div class="opts">${c.map((a) => `<button class="btn small" data-act="regLink" data-v="${esc(a.id)}">${ankLabel(a)}</button>`).join('')}${skip}</div></div>`;
+  if (c && CAN_NEW_ANKEN && !R.doc.priceCol) return `<div class="warn" role="alert" id="regAsk"><div><b>台帳に、この部屋の${kind}見積がありません。</b> 新しく作るには、元請けが要ります。先に、上の「元請けを選ぶ」で選んでください。</div><div class="opts">${skip}</div></div>`;
   if (c) return `<div class="warn" role="alert" id="regAsk"><div><b>台帳に、この部屋の${kind}見積がありません。</b> ${CAN_NEW_ANKEN ? '新しく作って登録しますか？(行なしの見積ができます。行は見積アプリで入れます)' : '見積アプリで見積を作ってから、もう一度押してください。'}</div><div class="opts">${CAN_NEW_ANKEN ? '<button class="btn small pri" data-act="regNew">台帳に新しく作って登録する</button>' : ''}${skip}</div></div>`;
   return `<div class="warn" role="alert" id="regAsk"><div><b>台帳を確かめられませんでした(電波が弱いようです)。</b> 下書きは手元に残っています。</div><div class="opts"><button class="btn small" data-act="regRetry">もう一度確かめる</button>${skip}</div></div>`;
 }
@@ -1022,6 +1023,7 @@ function draftHtml() {
   const delCount = Object.keys(R.doc.del || {}).length;
   const W = HD.waiting(R.doc); const wText = W.map((w) => (w.room ? w.room + ' ' : '') + w.what).join('・');
   return `<div class="dhead"><span>見積に入る下書き</span><span>${L.length}行</span></div>${R.ankenId ? `<div class="row note" style="padding-top:4px;padding-bottom:4px;overflow-wrap:anywhere">つなぎ先の見積: ${linkedAnken() ? ankLabel(linkedAnken()) : esc(R.ankenId)}${Number(R.doc.hcMaeuke) > 0 ? '<br>前受HC(家主)あり → ハウスクリーニングは家主負担' : ''}</div>` : ''}
+  ${needHtml()}
   ${W.length ? `<div class="warn ng"><div><b>㎡が空で、見積の行になっていません:</b> ${esc(wText)}</div><div class="opts"><button class="btn small" data-act="waitFix">㎡を入れる</button></div></div>` : ''}
   ${L.map(lineHtml).join('') || '<div class="row note">まだ行がありません。「内装工事」や「清掃・補修」の欄を押してください。</div>'}
   <div class="total"><span>合計(税別)</span><span class="amt">${yen(total)}</span></div>
@@ -1178,9 +1180,19 @@ WIDE.addEventListener('change', () => {
 const TABS = [['rooms', '内装工事'], ['maru', '清掃・補修'], ['teian', '提案'], ['more', '追加'], ['draft', '見積もり']];
 const barSub = () => [DEMO && '見本', R.doc.shuzen && '修繕', R.doc.madori, R.doc.priceCol].filter(Boolean).join('・') || '間取り・元請けを選ぶ';
 // 歯車の中: 間取り・元請け・ロフト・内階段・アンペア・金額を隠す・つないでいる見積
-function setHtml() {
+function madoriList() {
   const madoriBase = [...new Set([...(Array.isArray((R.info || {}).options) ? R.info.options : []), '1K', '1R', '1DK', '1LDK', '2K', '2DK', '2LDK', '3K', '3DK', '3LDK', '4K', '4DK', '4LDK', 'メゾネット1K', 'メゾネット1LDK', 'メゾネット2LDK', 'メゾネット3LDK', 'デザイナーズ', 'テナント'].filter(Boolean))];
-  const madoriChoices = R.doc.madori && !madoriBase.includes(R.doc.madori) ? [R.doc.madori, ...madoriBase] : madoriBase;   // 今の間取りが一覧にない時(見積の「1K+ロフト」など)は頭に足して、選ばれた形で見せる
+  return R.doc.madori && !madoriBase.includes(R.doc.madori) ? [R.doc.madori, ...madoriBase] : madoriBase;   // 今の間取りが一覧にない時(見積の「1K+ロフト」など)は頭に足して、選ばれた形で見せる
+}
+// 見積もりの画面の頭に出す: 元請け・間取りが空のまま進んだ時の知らせ(その場で選べる)。元請けが空だと単価の列が決まらず、行がぜんぶ ¥0 になる
+function needHtml() {
+  const out = [];
+  if (!R.doc.priceCol) out.push(`<div class="warn ng" id="needCol"><div><b>元請けが選ばれていないので、金額が出ていません(¥0)。</b> 選ぶと、単価表の値段が入ります。</div><div class="opts"><select id="priceCol2" data-doc="priceCol" aria-label="元請け(単価の列)" class="txt" style="flex:0 1 260px;width:auto;min-height:44px"><option value="">元請けを選ぶ</option>${COLS.map((c) => `<option>${esc(c)}</option>`).join('')}</select></div></div>`);
+  if (!R.doc.shuzen && !R.doc.madori && !HD.hcM2Kind(R.doc)) out.push(`<div class="warn ng" id="needMadori"><div><b>間取りが選ばれていないので、ハウスクリーニングの行が入っていません。</b></div><div class="opts"><select id="madori2" data-doc="madori" aria-label="間取り" class="txt" style="flex:0 1 200px;width:auto;min-height:44px"><option value="">間取りを選ぶ</option>${madoriList().map((m) => `<option>${esc(m)}</option>`).join('')}</select></div></div>`);
+  return out.join('');
+}
+function setHtml() {
+  const madoriChoices = madoriList();
   const col = R.doc.priceCol;
   return `<div class="sub" style="overflow-wrap:anywhere"><b style="color:var(--ink)">${esc(R.bukken)} ${esc(R.room)}</b>　${esc(R.motouke || '')}${R.koji ? ' ・ ' + esc(R.koji) : ''}</div>
     <div class="opts" style="gap:6px">
@@ -1809,6 +1821,7 @@ function applyInfo(info) {
     const m = info.defaultMadori || (o.length === 1 ? o[0] : '');
     if (m) { R.doc.madori = m; R.doc.rooms = HD.defaultRooms(m).map(HD.blankRoom); }
   }
+  if (!R.doc.priceCol) { const c = colFor(R.motouke) || colFor(info.motouke); if (c) R.doc.priceCol = c; }   // 元請けが分からないまま開いた時(入口の画面から)は、物件台帳の元請けから単価の列を決める
   const lf = String(info.loft || '');
   if (/内階段/.test(lf)) R.doc.stair = !/2Fのみ/.test(lf);
   else if (/〇|○/.test(lf) && !/2Fのみ/.test(lf)) R.doc.loft = true;
