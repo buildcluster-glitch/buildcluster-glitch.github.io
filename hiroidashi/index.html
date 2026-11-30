@@ -579,6 +579,13 @@ const RealApi = {
   save(j) { return rpc('hiroidashi_save', { p_operation_id: j.op, p_id: j.id, p_base_version: j.base, p_anken_id: j.anken || null, p_bukken: j.bukken, p_room: j.room, p_koji: j.koji || null, p_motouke: j.motouke || null, p_doc: j.doc, p_send: !!j.send, p_editor: j.editor || '' }); },
   del(j) { return rpc('hiroidashi_delete', { p_operation_id: j.op, p_id: j.id, p_base_version: j.base, p_editor: j.editor || '' }); },
   mark(j) { return rpc('hiroidashi_mark_entered', { p_operation_id: j.op, p_id: j.id, p_done: j.done, p_editor: j.editor || '' }); },
+  // 元請け(単価の列)の手がかり。その物件の前の見積 / 物件台帳の元請けが同じ、ほかの物件の見積。読むのは 元請けの名前と単価の列だけ
+  ankenMoto(bukken) { return dbJson(`/rest/v1/anken?bukken=eq.${enc(bukken)}&select=motouke,priceCol:doc-%3Emeta-%3E%3EpriceCol&order=created_at.desc&limit=40`); },
+  async peerMoto(short) {
+    const names = (await dbJson(`/rest/v1/bukken?motouke=eq.${enc(short)}&select=name&limit=40`)).map((x) => x.name).filter((x) => x && !/[",()]/.test(x));
+    if (!names.length) return [];
+    return dbJson(`/rest/v1/anken?bukken=in.(${names.map((x) => enc('"' + x + '"')).join(',')})&select=motouke,priceCol:doc-%3Emeta-%3E%3EpriceCol&order=created_at.desc&limit=60`);
+  },
   // 台帳の見積につなぐ(anken が null なら、同じ物件・号室の開いている見積を探し、無ければ行なしの見積を台帳に作る)。DB の関数は、まだ本番に当てていない(CAN_NEW_ANKEN)
   linkAnken(j) { return rpc('hiroidashi_link_anken', { p_operation_id: j.op, p_id: j.id, p_anken_id: j.anken || null, p_meta: j.meta || {}, p_editor: j.editor || '' }); },
   async planUrls(refs) {
@@ -626,6 +633,20 @@ function colFor(motouke, priceCol) {
   const n = (s) => String(s || '').normalize('NFKC').replace(/\s|　|株式会社|有限会社|\(株\)|（株）|\(有\)|（有）/g, '');
   const c = n(motouke); if (!c) return '';
   return COLS.find((col) => { const x = n(col); return x && (c.includes(x) || x.includes(c)); }) || '';
+}
+// 渡された名前からも、物件台帳の元請けからも単価の列が決まらない時(物件台帳の元請けが略称で、列の名前と結び付かない時など)は、過去の見積から決める:
+//   その物件の前の見積 → 無ければ、物件台帳の元請けが同じ、ほかの物件の見積。いちばん多い単価の列(見積に列が入っていなければ、元請けの名前から)
+function colFromAnken(rows) {
+  const vote = {}; (rows || []).forEach((a) => { const c = (a.priceCol && COLS.includes(a.priceCol)) ? a.priceCol : colFor(a.motouke); if (c) vote[c] = (vote[c] || 0) + 1; });
+  return Object.keys(vote).sort((x, y) => vote[y] - vote[x])[0] || '';
+}
+async function guessCol() {
+  const cur = R; if (!cur || cur.doc.priceCol || cur.ankenId || !Api.ankenMoto) return;
+  let c = '';
+  try { c = colFromAnken(await Api.ankenMoto(cur.bukken)); const short = cur.info && cur.info.motouke; if (!c && short) c = colFromAnken(await Api.peerMoto(short)); } catch (_) { return; }
+  if (!c || R !== cur || R.doc.priceCol) return;   // 待っている間に、人が選んだ・見積とつないだ時は触らない
+  R.doc.priceCol = c; if (R.dirty || R.seq) changed();   // まだ何も入れていない下書きは、保存しない(物件の情報から間取りを入れる時と同じ)
+  renderAround(); renderDraftOnly();
 }
 let BYC = { col: null, v: -1, map: null };   // 1回押すたびに何十回も引くので、列ごとに1回だけ作って使い回す(中身は書き換えない)
 function byNo(col) {
@@ -1953,6 +1974,7 @@ async function syncOpen(p, all0) {
   setPlanIdx();
   R.netNote = !netOk;
   renderEditorKeep(prev === R);
+  if (!R.doc.priceCol) guessCol();   // 元請けが決まらない時は、裏で過去の見積から単価の列を探す(見つかれば入る)
   return true;
 }
 function afterSync(p) {
