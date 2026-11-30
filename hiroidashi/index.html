@@ -362,7 +362,6 @@ html.big .room>button.gf small{font-size:11px}
 .room>button.gr.on{border:2px solid var(--pen);color:var(--ink);font-weight:700}
 .room>button.gr.k{border:2px solid var(--pen);background:var(--ngbg);color:var(--pen);font-weight:700}
 .ghead .hx{display:none}
-.rsel .opt{min-height:40px}
 /* 拾い出しだけの画面(2026-11-29 山田「右に見積もり常時表示じゃなくていい」「拾い出し特化のUIにしたい」)。
    右の下書きは並べない。広い画面(iPad・PC)は html に big の印が付き、幅いっぱいを拾い出しに使う: 丸付け・提案は2列、内装の表は欄を広く */
 html.big .stage{max-width:900px;width:100%;margin:0 auto}
@@ -876,7 +875,7 @@ function reasonBtn(r, i) {
   const s = ioState(r); const rs = (r.reasons || []).filter((x) => !/過失/.test(x));
   const k = s === 'in'; const changed = !k && !(rs.length === 1 && rs[0] === '経年変色');
   const body = k ? '<span>過失</span>' : rs.length ? rs.map((x) => `<span>${esc(x)}</span>`).join('') : '<span>なし</span>';
-  return `<button type="button" class="gr ${k ? 'k' : changed ? 'on' : ''} n${k ? 1 : Math.max(1, rs.length)}" data-act="reasonOpen" data-i="${i}" aria-expanded="${UI.reasonRow === i}" aria-label="${esc(r.name)}のクロスの原因: ${k ? '過失(入居者の負担)' : esc(rs.join('・') || 'なし')}。押すと、原因を選ぶ札が出ます"><i class="pre">原因</i>${body}</button>`;
+  return `<button type="button" class="gr ${k ? 'k' : changed ? 'on' : ''} n${k ? 1 : Math.max(1, rs.length)}" data-act="reasonCycle" data-i="${i}" aria-label="${esc(r.name)}のクロスの原因: ${k ? '過失(入居者の負担)' : esc(rs.join('・') || 'なし')}。${k ? '入居者の負担の行は「過失(汚損破損)」と入ります' : '押すと 経年変色・クラック・カビ・汚れ と替わります'}"><i class="pre">原因</i>${body}</button>`;
 }
 function faceBtn(r, i) {
   const fs = wallFaces(r); const lbl = !fs.length ? '全面' : fs.length >= 3 ? fs.length + '面' : fs.join('');
@@ -896,7 +895,6 @@ function roomIcon(name) {
 }
 function hintsHtml(r, i, open) {
   const h = [];
-  if (UI.reasonRow === i) h.push(`<div class="fsel rsel"><span>原因</span>${chips('reason', i, REASONS, (v) => (r.reasons || []).includes(v))}${ioState(r) === 'o' ? '' : '<span class="note">入居者の負担の行は「過失(汚損破損)」と入ります</span>'}</div>`);
   if (UI.faceRow === i) { const fs = wallFaces(r); const split = HD.facesOn(r); h.push(`<div class="fsel"><span>壁の張替面</span>${compassHtml(r.name + 'の壁の張替面', (f) => split.includes(f) ? '' : `<button type="button" class="opt sm ${fs.includes(f) ? 'on' : ''}" data-act="wface" data-i="${i}" data-v="${f}" aria-pressed="${fs.includes(f)}">${f}</button>`, `<button type="button" class="opt sm ${fs.length ? '' : 'on'}" data-act="wface" data-i="${i}" data-v="全" aria-pressed="${!fs.length}">全面</button>`)}${open ? '' : `<button type="button" class="hint" data-act="openRoom" data-n="${esc(r.name)}">東面と西面を別々の行にする・カラーリングにする ›</button>`}</div>`); } const nf = needFloorQty(r); const hi = HD.ROOM_HINT_ALL[r.name];
   const hb = (f, lbl) => { const v = hintOf(r, f); if (v && !(+HD.roomGet(r, f) > 0)) h.push(`<button type="button" class="hint" data-act="hint" data-i="${i}" data-f="${f}" data-v="${v}">${lbl} よくある ${v}</button>`); };
   if (hi && hi.wall && hi.ceil && !(+r.wall > 0) && !(+r.ceil > 0)) h.push(`<button type="button" class="hint" data-act="itsumo" data-i="${i}">いつもの数で入れる(壁${hi.wall}・天井${hi.ceil})</button>`);   // トイレ: 壁9・天井2
@@ -1326,8 +1324,12 @@ function act(el) {
       focus = d.act === 'ceilKind' ? `[data-act="ceilKind"][data-i="${d.i}"][data-v="${cssv(kind)}"]` : `[data-act="ceilCycle"][data-i="${d.i}"]`; break; }
     case 'kashitsu': setKashitsu(doc, room, d.v, !HD.isKashitsu(room, d.v)); focus = `[data-act="kashitsu"][data-i="${d.i}"][data-v="${cssv(d.v)}"]`; break;   // 入居者の過失は面ごと
     case 'io': IO_ALL.forEach((f) => setKashitsu(doc, room, f, d.v === '入')); focus = `[data-act="io"][data-i="${d.i}"][data-v="${d.v}"]`; break;   // 入・オ: その部屋のクロスの行ぜんぶ
-    case 'reasonOpen': UI.reasonRow = UI.reasonRow === +d.i ? null : +d.i; if (UI.reasonRow != null) UI.faceRow = null; dirty = false; focus = `[data-act="reasonOpen"][data-i="${d.i}"]`; break;
-    case 'faceOpen': UI.faceRow = UI.faceRow === +d.i ? null : +d.i; if (UI.faceRow != null) UI.reasonRow = null; dirty = false; focus = `[data-act="faceOpen"][data-i="${d.i}"]`; break;
+    case 'reasonCycle': {   // 原因: 押すたびに 経年変色 → クラック → カビ・汚れ → 経年変色 と替わる(行の下に札を出さない=行が増えない。天井・床のボタンと同じ)。2つ以上を選ぶ・外すのは、部屋名を押して開く細かい指定で
+      if (ioState(room) === 'in') { toast('入居者の負担の行は「過失(汚損破損)」と入ります'); return; }
+      const all = room.reasons || []; const rs = all.filter((x) => REASONS.includes(x)); const cur = rs.length === 1 ? REASONS.indexOf(rs[0]) : -1;
+      room.reasons = [...all.filter((x) => !REASONS.includes(x)), REASONS[(cur + 1) % REASONS.length]];
+      focus = `[data-act="reasonCycle"][data-i="${d.i}"]`; break; }
+    case 'faceOpen': UI.faceRow = UI.faceRow === +d.i ? null : +d.i; dirty = false; focus = `[data-act="faceOpen"][data-i="${d.i}"]`; break;
     case 'wface': {   // 壁の張替面: 全面 / 東西南北(いくつでも)。4面とも押したら全面に戻す
       let fs = wallFaces(room); if (d.v === '全') fs = []; else fs = fs.includes(d.v) ? fs.filter((x) => x !== d.v) : HD.FACE4.filter((f) => f === d.v || fs.includes(f));
       room.faces = (!fs.length || fs.length === 4) ? ['全'] : fs; focus = `[data-act="wface"][data-i="${d.i}"][data-v="${cssv(d.v)}"]`; break; }
@@ -1922,7 +1924,7 @@ $('loginForm').addEventListener('submit', async (e) => {
 async function boot() {
   try {
     if (DEMO) {
-      await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'demo.js?v=6'; s.onload = res; s.onerror = () => rej(new Error('見本のデータがありません')); document.head.appendChild(s); });
+      await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'demo.js?v=7'; s.onload = res; s.onerror = () => rej(new Error('見本のデータがありません')); document.head.appendChild(s); });
       Api = window.HD_DEMO_API;
     } else if (!session()) { showLogin(''); return; }
     purgeOld().catch(() => {});
