@@ -645,7 +645,7 @@ async function guessCol() {
   let c = '';
   try { c = colFromAnken(await Api.ankenMoto(cur.bukken)); const short = cur.info && cur.info.motouke; if (!c && short) c = colFromAnken(await Api.peerMoto(short)); } catch (_) { return; }
   if (!c || R !== cur || R.doc.priceCol) return;   // 待っている間に、人が選んだ・見積とつないだ時は触らない
-  R.doc.priceCol = c; if (R.dirty || R.seq) changed();   // まだ何も入れていない下書きは、保存しない(物件の情報から間取りを入れる時と同じ)
+  R.doc.priceCol = c; if (R.dirty || R.seq) changed(true);   // まだ何も入れていない下書きは、保存しない(物件の情報から間取りを入れる時と同じ)
   renderAround(); renderDraftOnly();
 }
 let BYC = { col: null, v: -1, map: null };   // 1回押すたびに何十回も引くので、列ごとに1回だけ作って使い回す(中身は書き換えない)
@@ -663,7 +663,7 @@ function newDoc(madori) { return { schema: 1, madori: madori || '', loft: false,
 function normalizeDoc(d) { const n = newDoc(d && d.madori); return Object.assign(n, d || {}, { rooms: (d && d.rooms) || n.rooms, sel: (d && d.sel) || {}, free: (d && d.free) || [], over: (d && d.over) || {}, del: (d && d.del) || {}, tags: (d && d.tags) || {}, plan: (d && d.plan && typeof d.plan === 'object') ? d.plan : {} }); }   // plan = 間取図への書き込み { 図の番号: { h: 図の高さ(幅を1000とした値), s: [線…] } }
 const currentLines = () => HD.buildLines(R.doc, byNo(R.doc.priceCol));
 function fromRow(row) { return { id: row.id, version: row.version, ankenId: row.anken_id, bukken: row.bukken, room: row.room, koji: row.koji, motouke: row.motouke, status: row.status, sentVersion: row.sent_version, sentAt: row.sent_at, sentBy: row.sent_by, updatedBy: row.updated_by, updatedAt: row.updated_at, enteredAt: row.entered_at, enteredBy: row.entered_by, enteredVersion: row.entered_version, doc: normalizeDoc(row.doc), dirty: false, seq: 0, inflight: null, conflict: null }; }
-const persistable = () => { const { info, planUrls, candidates, ankenNote, ankenInfo, netNote, provisional, colAuto, ...rest } = R; return Object.assign({}, rest, { savedAt: Date.now() }); };
+const persistable = () => { const { info, planUrls, candidates, ankenNote, ankenInfo, netNote, provisional, colAuto, contNote, ...rest } = R; return Object.assign({}, rest, { savedAt: Date.now() }); };
 let persistT = null;
 function persistSoon() { clearTimeout(persistT); persistT = setTimeout(persistNow, 60); }   // カレンダーの枠が閉じられても消えないよう、押したらすぐ手元に残す
 const persistNow = async () => { clearTimeout(persistT); if (R && (R.dirty || R.inflight || R.version > 0)) await store.set('d:' + R.id, persistable()); };
@@ -687,7 +687,7 @@ function timingText(t) {
   const m = Math.round((t.activeMs || 0) / 60000);
   return `${m < 1 ? '1分未満' : '約' + m + '分'} ・ ${t.inputs}回の操作`;
 }
-function changed() { tickTiming(); R.dirty = true; R.seq = (R.seq || 0) + 1; persistSoon(); schedulePush(3500); renderStatus(); }
+function changed(auto) { tickTiming(); R.dirty = true; R.seq = (R.seq || 0) + 1; persistSoon(); schedulePush(3500); renderStatus(); if (!auto && R.contNote) { R.contNote = null; renderBanner(); } }   // auto = 人の操作でない変更(見積とつなぐ・単価の列が決まる)。「続きです」の知らせは、人が入力を始めたら消す
 function schedulePush(ms) { clearTimeout(pushT); pushT = setTimeout(() => pushNow(false), ms); }
 function snapshotDoc() { const lines = currentLines(); return JSON.parse(JSON.stringify(Object.assign({}, R.doc, { lines, total: HD.totalOf(lines), savedFrom: 'page-v1' }))); }   // 送る時点の内容で固定する(送り直しても同じ中身)
 function editorName() { const s = session(); return (s && s.email) || ''; }
@@ -768,9 +768,26 @@ function bannerCore() {
   if (R.status === 'sent') return `<div class="warn ok"><div>${esc(when(R.sentAt))} に台帳に登録しました。${R.enteredAt ? ` ${esc(R.enteredBy || '')}さんが見積に入れました。` : IMPORT_READY ? ' 見積アプリでこの見積を開いて「📱拾い出し 取り込む」を押すと、行が入ります。' : ` 行は、まだ見積アプリに自動では入りません。戻ったら、見ながら打ってください。${readLink}`}</div></div>`;
   return '';
 }
+// 前の下書きの続きを開いた時の知らせ(2026-12-01)。ほかの人が入れた下書き・半日より前の下書きは、だれがいつ入れた物かを上に出す。
+// 試しの入力や、途中でやめた入力が残っていても、気づかず続きに入れないため。人が入力を始めたら消す(changed)。台帳に登録した後の下書きは、上の帯に日時が出るので出さない
+const CONT_OLD = 12 * 3600e3;
+let ME_P = null;
+const myNameOnce = () => ME_P || (ME_P = Promise.resolve().then(() => Api.myName()).catch(() => { ME_P = null; return ''; }));
+async function noteCont(row) {
+  const cur = R, seq0 = R.seq || 0; if (!row || !row.updated_at) return;
+  const me = await myNameOnce();
+  if (R !== cur || (R.seq || 0) !== seq0 || R.status === 'sent') return;   // 待っている間に入力を始めた・別の部屋を開いた
+  const other = !!(row.updated_by && me && norm(row.updated_by) !== norm(me));
+  if (!other && Date.now() - new Date(row.updated_at).getTime() < CONT_OLD) return;   // 自分がさっき入れた下書きは、知らせない(カレンダーの枠は部屋ごとに開き直すため)
+  R.contNote = { by: other ? row.updated_by : '', at: row.updated_at }; renderBanner();
+}
+function contHtml() {
+  const n = R && R.contNote; if (!n || R.status === 'sent' || R.conflict) return '';
+  return `<div class="warn" id="contNote"><div><b>${n.by ? esc(n.by) + 'さんが ' : ''}${esc(when(n.at))} に入れた下書きの続きです。</b> 前の入力が残っています。要らない時は、「追加」のいちばん下の「この下書きを消す」で消せます。</div></div>`;
+}
 function bannerHtml() {
   if (!R) return '';
-  return (R.netNote ? '<div class="warn"><div>電波が弱いので、手元の内容で開いています。入力はスマホに残り、電波が戻れば保存します。</div></div>' : '') + bannerCore();
+  return contHtml() + (R.netNote ? '<div class="warn"><div>電波が弱いので、手元の内容で開いています。入力はスマホに残り、電波が戻れば保存します。</div></div>' : '') + bannerCore();
 }
 function renderBanner() { const el = $('banner'); if (el) el.innerHTML = bannerHtml(); }
 
@@ -1032,8 +1049,9 @@ function lineHtml(l) {
 function regAskHtml() {
   if (!UI.askReg || !R || R.ankenId) return '';
   const c = R.candidates; const kind = R.doc.shuzen ? '修繕の' : ''; const skip = `<button class="btn small" data-act="regSkip">下書きだけ保存する</button>`;
+  const newToo = (c && c.length && c.every(otherName) && CAN_NEW_ANKEN && R.doc.priceCol) ? '<button class="btn small" data-act="regNew">この物件の見積を新しく作る</button>' : '';   // 出ているのが、名前の近い別の物件の見積だけの時は、新しく作る道も出す
   if (UI.regBusy) return `<div class="warn" role="alert" id="regAsk"><div><b>台帳に登録しています…</b></div></div>`;
-  if (c && c.length) return `<div class="warn" role="alert" id="regAsk"><div><b>台帳の、どの${kind}見積に登録しますか？</b> ${R.doc.shuzen ? '別の修繕' : '前の入居者'}の見積と間違えないよう、選んでください。</div><div class="opts">${c.map((a) => `<button class="btn small" data-act="regLink" data-v="${esc(a.id)}">${ankLabel(a)}</button>`).join('')}${skip}</div></div>`;
+  if (c && c.length) return `<div class="warn" role="alert" id="regAsk"><div><b>台帳の、どの${kind}見積に登録しますか？</b> ${R.doc.shuzen ? '別の修繕' : '前の入居者'}の見積と間違えないよう、選んでください。${nearNote(c)}</div><div class="opts">${c.map((a) => `<button class="btn small" data-act="regLink" data-v="${esc(a.id)}">${ankLabel(a)}</button>`).join('')}${newToo}${skip}</div></div>`;
   if (c && CAN_NEW_ANKEN && !R.doc.priceCol) return `<div class="warn" role="alert" id="regAsk"><div><b>台帳に、この部屋の${kind}見積がありません。</b> 新しく作るには、元請けが要ります。先に、上の「元請けを選ぶ」で選んでください。</div><div class="opts">${skip}</div></div>`;
   if (c) return `<div class="warn" role="alert" id="regAsk"><div><b>台帳に、この部屋の${kind}見積がありません。</b> ${CAN_NEW_ANKEN ? '新しく作って登録しますか？(行なしの見積ができます。行は見積アプリで入れます)' : '見積アプリで見積を作ってから、もう一度押してください。'}</div><div class="opts">${CAN_NEW_ANKEN ? '<button class="btn small pri" data-act="regNew">台帳に新しく作って登録する</button>' : ''}${skip}</div></div>`;
   return `<div class="warn" role="alert" id="regAsk"><div><b>台帳を確かめられませんでした(電波が弱いようです)。</b> 下書きは手元に残っています。</div><div class="opts"><button class="btn small" data-act="regRetry">もう一度確かめる</button>${skip}</div></div>`;
@@ -1775,7 +1793,10 @@ const sameKoji = (a) => { const k = kojiKind(a.koji), d = draftKind(); return k 
 const recentRow = (d) => { const age = Date.now() - new Date(d.updated_at).getTime(); return age < (isShuzenKoji(d.koji) ? 14 : 60) * 864e5 && !(d.entered_at && age > 7 * 864e5); };   // 修繕は14日まで(同じ部屋に別の修繕が来るので短く)
 const recentLocal = (d) => !!(d.dirty || d.inflight) || (Date.now() - (d.savedAt || 0)) < 60 * 864e5;
 
-const ankLabel = (a) => `${esc(a.status)} ・ ${esc(when(a.created_at))} 作成 ・ ${yen(a.total)}${a.koji ? ' ・ ' + esc(a.koji) : ''}`;
+// 候補には、名前が近い物件の見積も出る(台帳の見積は、物件名の書き方が少し違うことがあるため)。ぴったり同じでない時は、札に物件名を出して見分けられるようにする(2026-12-01)
+const otherName = (a) => !!(R && a && a.bukken && norm(a.bukken) !== norm(R.bukken));
+const nearNote = (c) => (c || []).some(otherName) ? ' <b>名前が近い、別の物件の見積も出ています。</b>物件名を確かめてください。' : '';
+const ankLabel = (a) => `${otherName(a) ? `<b>${esc(a.bukken)} ${esc(a.room)}</b> ・ ` : ''}${esc(a.status)} ・ ${esc(when(a.created_at))} 作成 ・ ${yen(a.total)}${a.koji ? ' ・ ' + esc(a.koji) : ''}`;
 const ankBtns = (list) => list.map((a) => `<button class="btn small" data-act="link" data-v="${esc(a.id)}">${ankLabel(a)}</button>`).join('');
 const linkedAnken = () => (R && R.ankenId) ? ((R.candidates || []).find((a) => a.id === R.ankenId) || R.ankenInfo || null) : null;
 // 見出しの下に出す分: 見積をまだ選んでいない時の知らせ(つないだ後は歯車の中へ)
@@ -1784,7 +1805,7 @@ function linkHtml() {
   const note = R.ankenNote ? `<div class="warn"><div>⚠ ${esc(R.ankenNote)}</div></div>` : '';
   if (R.ankenId) return note;
   const c = (R.candidates || []);
-  if (c.length) return note + `<div class="warn"><div><b>この部屋の${R.doc.shuzen ? '修繕の' : ''}見積を選んでください。</b> ${R.doc.shuzen ? '別の修繕' : '前の入居者'}の見積と間違えないよう、自動ではつなぎません。まだなければ、このまま入力できます。</div><div class="opts">${ankBtns(c)}</div></div>`;
+  if (c.length) return note + `<div class="warn"><div><b>この部屋の${R.doc.shuzen ? '修繕の' : ''}見積を選んでください。</b> ${R.doc.shuzen ? '別の修繕' : '前の入居者'}の見積と間違えないよう、自動ではつなぎません。まだなければ、このまま入力できます。${nearNote(c)}</div><div class="opts">${ankBtns(c)}</div></div>`;
   return note + (R.candidates ? `<div class="warn"><div>この部屋の開いている${R.doc.shuzen ? '修繕の' : ''}見積は、台帳にありません。${CAN_NEW_ANKEN ? '最後に「台帳に登録する」を押すと、新しく作れます。' : '下書きだけ保存します。'}</div></div>` : '');
 }
 // 歯車の中に出す分: つないでいる見積
@@ -1800,7 +1821,7 @@ async function loadCandidates() {
   let list = null;
   try {
     const rows = await Api.candidates(room);
-    if (R && R.room === room) list = rows.filter((a) => isLiveAnken(a) && sameBukken(a.bukken, R.bukken) && sameRoom(a.room, R.room) && sameKoji(a));   // 原状回復には原状回復の見積、修繕には修繕の見積だけ(リフォーム・外壁などは、同じ工事名の時だけ)
+    if (R && R.room === room) list = rows.filter((a) => isLiveAnken(a) && sameBukken(a.bukken, R.bukken) && sameRoom(a.room, R.room) && sameKoji(a)).sort((x, y) => (otherName(x) ? 1 : 0) - (otherName(y) ? 1 : 0));   // 原状回復には原状回復の見積、修繕には修繕の見積だけ(リフォーム・外壁などは、同じ工事名の時だけ)
   } catch (e) { list = null; }
   if (candBusy === room) candBusy = null;
   if (!R || R.room !== room) return;
@@ -1866,7 +1887,8 @@ async function fetchInfo(bukken) {
 }
 let OPEN_P = null, openTry = 0, openT = null, planAt = 0;
 const PLAN_KEEP = 50 * 60000;   // 間取図のURLは1時間で切れるので、50分までは同じURLを使い回す(読み直しにならない)
-const pickLocal = (all, p, ankenId, place, placeRoom) => all.find((d) => p.id && d.id === p.id) || (ankenId && all.find((d) => d.ankenId === ankenId)) || all.find((d) => !p.id && place && sameBukken(d.bukken, place) && sameRoom(d.room, placeRoom) && isShuzenKoji(d.koji) === isShuzenKoji(p.koji) && recentLocal(d) && (!ankenId || !d.ankenId)) || null;
+// 手元の下書きは、物件名がぴったり同じ時だけ続きにする(「○○」と「○○Ⅱ」の同じ号室を取り違えない。空白・全角半角の違いは同じ扱い。2026-12-01)
+const pickLocal = (all, p, ankenId, place, placeRoom) => all.find((d) => p.id && d.id === p.id) || (ankenId && all.find((d) => d.ankenId === ankenId)) || all.find((d) => !p.id && place && norm(d.bukken) === norm(place) && sameRoom(d.room, placeRoom) && isShuzenKoji(d.koji) === isShuzenKoji(p.koji) && recentLocal(d) && (!ankenId || !d.ankenId)) || null;
 function setPlanIdx() { if (UI.planShown) return; const imgs = planImgs(); UI.planKey = imgs.length ? imgs[bestPlan(imgs, R.room)].driveId : PLAN_BLANK; }   // 部屋に合う図を先に出す(開いている間は替えない)
 async function loadPlan(bukken) {
   const info = R && R.info; if (!(info && Array.isArray(info.images) && info.images.length)) return;
@@ -1963,7 +1985,7 @@ async function syncOpen(p, all0) {
   const fresh = !!R.isNew && !R.dirty && !R.seq;   // 新しくて、まだ何も入れていない
   if (ank && fresh && ank.madori && R.doc.madori !== ank.madori) { R.doc.madori = ank.madori; R.doc.rooms = HD.defaultRooms(ank.madori).map(HD.blankRoom); }
   if (ank && fresh && R.colAuto && ank.priceCol) { const c2 = colFor(ank.motouke || R.motouke, ank.priceCol); if (c2) R.doc.priceCol = c2; }
-  if (ank) { const wasLinked = R.ankenId; applyAnken(ank); if (!wasLinked && R.version) changed(); }
+  if (ank) { const wasLinked = R.ankenId; applyAnken(ank); if (!wasLinked && R.version) changed(true); }
   if (fresh && R.doc.shuzen && UI.tab === 'rooms') UI.tab = 'maru';   // 見積の id だけで開いた修繕(koji が付いていない)も、丸付け(一番上に出張費)から
   if (!R.doc.priceCol) R.doc.priceCol = colFor(R.motouke, ank && ank.priceCol);
   document.title = `${bukken} ${room}`;
@@ -1974,6 +1996,7 @@ async function syncOpen(p, all0) {
   setPlanIdx();
   R.netNote = !netOk;
   renderEditorKeep(prev === R);
+  if (row && R.id === row.id && R.status !== 'sent' && !R.dirty && !R.inflight && !R.conflict) noteCont(row);   // 前の下書きの続きなら、だれがいつ入れた物かを知らせる
   if (!R.doc.priceCol) guessCol();   // 元請けが決まらない時は、裏で過去の見積から単価の列を探す(見つかれば入る)
   return true;
 }
