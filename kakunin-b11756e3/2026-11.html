@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>11月の工事確認</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap">
+<style>
+:root{
+  --bg:#F5F4F0; --paper:#FFFFFF; --ink:#1E2321; --muted:#6A6F6B; --line:#DCDAD3; --line2:#EEECE6;
+  --accent:#0E6E6B; --accent-ink:#FFFFFF;
+  --ok:#2E7D32; --ok-bg:#E8F3E9; --ng:#C62828; --ng-bg:#FBE9E9; --part:#B26A00; --part-bg:#FFF3E0;
+  --warn:#9A4A00; --warn-bg:#FFF4E5; --warn-line:#F2C48C;
+  --shadow:0 1px 0 rgba(30,35,33,.06), 0 8px 24px -16px rgba(30,35,33,.25);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#151816; --paper:#1D211F; --ink:#ECEBE6; --muted:#9BA09B; --line:#2E3431; --line2:#262B28;
+  --accent:#4FB3AF; --accent-ink:#0F1A19;
+  --ok:#7CC57F; --ok-bg:#1C2E1E; --ng:#F07171; --ng-bg:#3A2020; --part:#F0B35A; --part-bg:#3A2D18;
+  --warn:#F0B35A; --warn-bg:#33281A; --warn-line:#5A4526;
+  --shadow:0 1px 0 rgba(0,0,0,.4), 0 8px 24px -16px rgba(0,0,0,.6);
+}}
+:root[data-theme="dark"]{
+  --bg:#151816; --paper:#1D211F; --ink:#ECEBE6; --muted:#9BA09B; --line:#2E3431; --line2:#262B28;
+  --accent:#4FB3AF; --accent-ink:#0F1A19;
+  --ok:#7CC57F; --ok-bg:#1C2E1E; --ng:#F07171; --ng-bg:#3A2020; --part:#F0B35A; --part-bg:#3A2D18;
+  --warn:#F0B35A; --warn-bg:#33281A; --warn-line:#5A4526;
+  --shadow:0 1px 0 rgba(0,0,0,.4), 0 8px 24px -16px rgba(0,0,0,.6);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"BIZ UDPGothic","Hiragino Sans","Yu Gothic",sans-serif;font-size:15px;line-height:1.55;-webkit-text-size-adjust:100%}
+h1,h2,.num{font-family:"Zen Kaku Gothic New","BIZ UDPGothic","Hiragino Sans",sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:0 14px 120px}
+header.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 0 10px;border-bottom:1px solid var(--line)}
+.eyebrow{font-size:12px;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+h1{font-size:22px;font-weight:900;margin:2px 0 8px;letter-spacing:.01em;text-wrap:balance}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:4px}   /* 折り返す(横スクロールだと右端の人が隠れて見えなかった 2026-10-02) */
+.chip{flex:0 0 auto;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:999px;padding:7px 12px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.chip .n{font-weight:400;opacity:.75;margin-left:4px;font-variant-numeric:tabular-nums}
+.chip:focus-visible,.seg button:focus-visible,.send:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.progress{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:13px;color:var(--muted)}
+.bar{flex:1;height:6px;background:var(--line2);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);width:0;transition:width .25s}
+.hint{margin:14px 0 6px;font-size:13px;color:var(--muted)}
+.list{display:flex;flex-direction:column;gap:12px;margin-top:8px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 14px 12px;box-shadow:var(--shadow);position:relative}
+.card.warn{border-color:var(--warn-line)}
+.card.warn::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:4px;border-radius:0 3px 3px 0;background:var(--warn)}
+.card.answered{border-color:var(--line2)}
+.card.sent{border-color:var(--ok);background:color-mix(in srgb,var(--ok-bg) 35%,var(--paper))}
+.state{position:absolute;right:12px;top:12px;font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px}
+.state.sent{background:var(--ok-bg);color:var(--ok)}
+.state.draft{background:var(--part-bg);color:var(--part)}
+.card h2{padding-right:92px}
+.alldone{margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--ok-bg);color:var(--ok);font-weight:700;border:1px solid var(--ok)}
+.chip .n.done{color:inherit;opacity:1}
+.card h2{font-size:17px;font-weight:700;margin:0 0 2px;line-height:1.35;text-wrap:balance}
+.koji{font-size:14px;color:var(--ink)}
+.meta{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:13px;color:var(--muted)}
+.meta .num{font-variant-numeric:tabular-nums;color:var(--ink);font-weight:700}
+.items{margin:8px 0 0;padding:0;list-style:none;font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 8px}
+.items li::before{content:"·";margin-right:6px}
+.evidence{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tag{font-size:12px;padding:3px 8px;border-radius:6px;border:1px solid var(--line);color:var(--muted);background:transparent}
+.tag.warn{border-color:var(--warn-line);background:var(--warn-bg);color:var(--warn);font-weight:700}
+.tag.ok{color:var(--ok);border-color:transparent;background:var(--ok-bg)}
+.why{margin-top:8px;font-size:13px;color:var(--warn);background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:8px;padding:8px 10px}
+.seg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:12px}
+.seg button{font-family:inherit;font-size:15px;font-weight:700;padding:11px 4px;border-radius:9px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;touch-action:manipulation}
+.seg button[data-v="done"][aria-pressed="true"]{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
+.seg button[data-v="not"][aria-pressed="true"]{background:var(--ng-bg);border-color:var(--ng);color:var(--ng)}
+.seg button[data-v="amt"][aria-pressed="true"]{background:var(--part-bg);border-color:var(--part);color:var(--part)}
+.ask{margin-top:12px;font-size:14px;font-weight:700}
+.price{display:flex;align-items:baseline;gap:8px;margin-top:8px}
+.price .big{font-family:"Zen Kaku Gothic New","BIZ UDPGothic",sans-serif;font-size:26px;font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.price .tax{font-size:12px;color:var(--muted)}
+.fix{display:flex;align-items:center;gap:8px;margin-top:10px;padding:10px;border-radius:9px;background:var(--part-bg);border:1px solid var(--part)}
+.fix label{font-size:13px;font-weight:700;color:var(--part);white-space:nowrap}
+.fix input{flex:1;min-width:0;font-family:inherit;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);text-align:right}
+.fix input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.fix .diff{font-size:12px;color:var(--muted);white-space:nowrap}
+textarea{width:100%;margin-top:8px;font-family:inherit;font-size:14px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);resize:vertical;min-height:38px}
+textarea::placeholder{color:var(--muted)}
+.foot{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--paper);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+.foot .in{max-width:640px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.foot .st{flex:1;font-size:13px;color:var(--muted)}
+.send{font-family:inherit;font-size:15px;font-weight:700;padding:12px 18px;border-radius:10px;border:0;background:var(--accent);color:var(--accent-ink);cursor:pointer}
+.send[disabled]{opacity:.5;cursor:default}
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+.empty{padding:40px 10px;text-align:center;color:var(--muted)}
+.note{font-size:12px;color:var(--muted);margin-top:18px;line-height:1.6}
+.lock{max-width:420px;margin:12vh auto 0;padding:0 18px;text-align:center}
+.lock h1{font-size:20px;margin-bottom:6px}
+.lock p{color:var(--muted);font-size:14px;margin:0 0 16px}
+.lock form{display:flex;gap:8px}
+.lock input{flex:1;font-family:inherit;font-size:16px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink)}
+.lock input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.lock .err{color:var(--ng);font-size:13px;min-height:1.4em;margin-top:8px}
+.login{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto}
+.login form{flex-direction:column}
+.login .send{width:100%}
+.whoami{margin-top:8px;font-size:12px;color:var(--muted)}
+.whoami button{font-family:inherit;font-size:12px;color:var(--accent);background:none;border:0;padding:0 0 0 6px;cursor:pointer;text-decoration:underline}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion: reduce){.bar i,.toast{transition:none}}
+</style>
+
+<div class="lock" id="lock">
+  <div class="eyebrow">ビルドクラスタ · 月初の確認</div>
+  <h1>11月の工事確認</h1>
+  <p>社内で共有したパスワードを入れてください</p>
+  <form id="lockf"><input id="pw" type="password" autocomplete="current-password" placeholder="パスワード" autofocus><button class="send" type="submit">開く</button></form>
+  <div class="err" id="lockerr"></div>
+</div>
+<div class="lock login" id="login" hidden>
+  <div style="max-width:420px;margin:12vh auto 0;padding:0 18px">
+    <div class="eyebrow">ビルドクラスタ · 月初の確認</div>
+    <h1>ログインしてください</h1>
+    <p id="loginmsg">カレンダーと同じメールアドレスとパスワードです</p>
+    <form id="loginf"><input id="lg-email" type="email" autocomplete="username" placeholder="メールアドレス"><input id="lg-pass" type="password" autocomplete="current-password" placeholder="パスワード"><button class="send" id="lg-go" type="submit">ログイン</button></form>
+    <div class="err" id="lg-err"></div>
+  </div>
+</div>
+<div class="wrap" id="app" hidden>
+  <header class="top">
+    <div class="eyebrow">ビルドクラスタ · 月初の確認</div>
+    <h1 id="ttl">11月にやった工事、これで合っていますか</h1>
+    <div class="chips" id="chips" role="group" aria-label="担当者"></div>
+    <div class="progress"><div class="bar"><i id="bar"></i></div><span id="prog">0 / 0</span></div>
+    <div class="whoami" id="whoami" hidden></div>
+  </header>
+  <p class="hint">自分の名前をタップ → 1件ずつ<b>「この金額で請求していいか」</b>を答えてください。金額がちがう時は<b>正しい金額（税抜）</b>を入れてください。押し間違えたら、同じボタンをもう一度押すと取り消せます。</p>
+  <div class="list" id="list"></div>
+  <p class="note">※「波及で完了」＝アプリが兄弟パターンにあわせて自動で完了にした案件です。本人が完了にしていない可能性があるので必ず確認してください。<br>※写真の枚数は、案件フォルダの中で名前に「完了」「施工」「最終確認」などが付いたフォルダの写真を数えた目安です。「リサイズ」などの名前のままだと数えられません（写真を入れたら、フォルダ名を「完了写真」などに変えてください）。</p>
+</div>
+<div class="foot" id="foot" hidden><div class="in"><div class="st" id="st">まだ回答がありません</div><button class="send" id="send" disabled>送信</button></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const ENC = {"salt": "2VvzXwP04I2mdAvZ1r9S+w==", "iv": "1a1AqNwyxMTrvFwh", "ct": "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", "iter": 200000};
+let DATA = null, GAS = '', TOKEN = '', DB = null;   // DB={url,key}: 回答表(追記専用)へ直接。GASは使わない(2026-10-02)
+let DEVICE = ''; try { DEVICE = localStorage.getItem('mc_device') || ''; if (!DEVICE){ DEVICE = Math.random().toString(36).slice(2,10); localStorage.setItem('mc_device', DEVICE); } } catch(e){}
+const KEY = 'mc_2026-11';
+const params = new URLSearchParams(location.search);
+let who = params.get('who') || '';
+let ans = {};
+try { ans = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { ans = {}; }
+
+const yen = n => '¥' + Number(n||0).toLocaleString('ja-JP');
+const esc = s => String(s??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// 🔑 2026-10-15 ログイン必須(山田「月初確認ページもログイン必須にして」・セキュリティ点検の残り1件・migration 085)。
+//   回答の表は公開キー(anon)では読み書きできなくなる → ログインした人の鍵(access_token)で読む・送る。
+//   保存先はカレンダー・単価表と同じ 'bc_sb_session'(同じサイト=どれかでログインしていればそのまま通る)。形も単価表の tkStore_ と同じ。
+//   期限(1時間)が近ければ自動で延長。⚠延長の直前にもう一度読み直す(カレンダーが先に延長していれば、その新しい方を使う)。
+//   401 は延長を1回試して、だめならログイン欄。黙って公開キーに戻さない。中身(金額の一覧)のパスワード暗号化はそのまま。
+const SB_LS = 'bc_sb_session';
+const authOn = () => !!(DB && DB.url && DB.key);
+const dbBase = () => DB.url.replace(/\/$/,'');
+function mcSession_(){ try { const o = JSON.parse(localStorage.getItem(SB_LS) || 'null'); return (o && o.access_token) ? o : null; } catch(_){ return null; } }
+async function mcAuthFetch_(path, body){
+  const r = await fetch(dbBase() + '/auth/v1/' + path, {method:'POST',
+    headers:{'Content-Type':'application/json', apikey: DB.key, Authorization: 'Bearer ' + DB.key}, body: JSON.stringify(body || {})});
+  let d = null; try { d = await r.json(); } catch(_){}
+  if (!r.ok){ const e = new Error((d && (d.error_description || d.msg || d.error || d.message)) || ('HTTP ' + r.status)); e.status = r.status; throw e; }
+  return d;
+}
+function mcStore_(d){
+  if (!d || !d.access_token) throw new Error('応答にトークンがありません');
+  const s = {access_token: d.access_token, refresh_token: d.refresh_token || '',
+    expires_at: d.expires_at || (Math.floor(Date.now()/1000) + (d.expires_in || 3600)),
+    email: (d.user && d.user.email) || '', role: (d.user && d.user.app_metadata && d.user.app_metadata.bc_role) || ''};
+  try { localStorage.setItem(SB_LS, JSON.stringify(s)); } catch(_){}
+  renderWhoami_();
+  return s;
+}
+// 🔑 2026-10-15(午後): 延長はカレンダー・単価表・工程表と同じ順番待ち(navigator.locks 'bc_sb_refresh')の中でやる=同時に頼んで断られない。
+//   ロックの無いブラウザはそのまま延長。順番が来たら読み直す(別の画面が延長済みならそれを使う)。
+//   断られた(400/401)ら、すぐには消さない: 1.5秒待って読み直し、access_token が変わっていればそれを使う。変わっていなければ消してログイン欄。
+//   通信エラーでは消さない。見本=単価表 tkEnsureFresh_ / tkEnsureFreshInner_。
+function mcLocked_(fn){
+  if (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request) return navigator.locks.request('bc_sb_refresh', fn);
+  return fn();
+}
+async function mcRefresh_(s){   // s=延長の元にしたセッション。通信エラーは投げ返す(ログインは消さない)
+  try { return mcStore_(await mcAuthFetch_('token?grant_type=refresh_token', {refresh_token: s.refresh_token})); }
+  catch(e){
+    const now = mcSession_(); if (now && now.access_token !== s.access_token) return now;   // その間に他が延長していればそれで良い
+    if (e && (e.status === 400 || e.status === 401)){
+      await new Promise(r => setTimeout(r, 1500));                     // 少し待って読み直す(別の画面の延長が入るかもしれない)
+      const again = mcSession_(); if (again && again.access_token !== s.access_token) return again;
+      try { localStorage.removeItem(SB_LS); } catch(_){} renderWhoami_(); return null;
+    }
+    throw e;
+  }
+}
+function mcEnsureFresh_(){
+  return mcLocked_(async () => {
+    let s = mcSession_(); if (!s || !s.expires_at) return s;
+    if (s.expires_at*1000 - Date.now() > 90000) return s;            // まだ1分半以上ある
+    s = mcSession_(); if (!s || !s.refresh_token) return s;            // 読み直す(カレンダーが先に延長したかもしれない)
+    if (s.expires_at*1000 - Date.now() > 90000) return s;
+    try { return await mcRefresh_(s); } catch(e){ return s; }          // 通信エラー=今の鍵のまま進む(401なら後で扱う)
+  });
+}
+function mcAfter401_(used){   // 401 が返った時に1回だけ: 他の画面が延長済みならそれ、無ければ延長(通信エラーは投げ返す)
+  return mcLocked_(async () => {
+    const now = mcSession_(); if (now && now.access_token !== used) return now;
+    if (!now || !now.refresh_token) return null;
+    return await mcRefresh_(now);
+  });
+}
+function loginNeeded_(msg){ showLogin_(msg); const e = new Error('ログインが必要です'); e.login = true; return e; }
+async function mcDbFetch_(path, opts){   // 回答の表を読む・書くのは必ずここを通す(公開キーでは送らない)
+  const s = await mcEnsureFresh_(); if (!s) throw loginNeeded_('');
+  const go = tok => fetch(dbBase() + path, Object.assign({}, opts, {headers: Object.assign({}, (opts && opts.headers) || {}, {apikey: DB.key, Authorization: 'Bearer ' + tok})}));
+  let r = await go(s.access_token);
+  if (r.status === 401){
+    const s2 = await mcAfter401_(s.access_token);
+    if (!s2) throw loginNeeded_('ログインが切れました。もう一度ログインしてください');
+    r = await go(s2.access_token);
+    if (r.status === 401) throw loginNeeded_('ログインが切れました。もう一度ログインしてください');
+  }
+  return r;
+}
+function renderWhoami_(){
+  const el = document.getElementById('whoami'); if (!el) return;
+  const s = authOn() ? mcSession_() : null;
+  el.hidden = !s;
+  if (s){ el.innerHTML = `👤 ${esc(s.email || 'ログイン中')}<button type="button" id="logout">ログアウト</button>`;
+    document.getElementById('logout').addEventListener('click', () => {
+      if (!confirm('ログアウトしますか？\n(カレンダー・単価表も同じログインなので、この端末ではそちらもログアウトになります)')) return;
+      const cur = mcSession_();
+      try { if (cur) fetch(dbBase() + '/auth/v1/logout', {method:'POST', headers:{apikey: DB.key, Authorization: 'Bearer ' + cur.access_token}}).catch(()=>{}); } catch(_){}
+      try { localStorage.removeItem(SB_LS); } catch(_){}
+      renderWhoami_(); showLogin_('');
+    }); }
+}
+function showLogin_(msg){
+  document.getElementById('loginmsg').textContent = msg || 'カレンダーと同じメールアドレスとパスワードです';
+  document.getElementById('lg-err').textContent = '';
+  document.getElementById('login').hidden = false;
+  setTimeout(() => { const e = document.getElementById('lg-email'); if (e && !e.value) e.focus(); else document.getElementById('lg-pass').focus(); }, 50);
+}
+function showApp_(){
+  document.getElementById('lock').hidden = true; document.getElementById('login').hidden = true;
+  document.getElementById('app').hidden = false; document.getElementById('foot').hidden = false;
+  renderWhoami_(); render();
+  syncFromDb().then(ok => { if (ok) render(); });
+}
+async function afterUnlock_(){   // パスワードで中身を開いた後: 回答の表を使うページならログインを確かめる
+  document.getElementById('lock').hidden = true;
+  if (authOn() && !(await mcEnsureFresh_())){ showLogin_(''); return; }
+  showApp_();
+}
+document.getElementById('loginf').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const em = document.getElementById('lg-email').value.trim(), pw = document.getElementById('lg-pass').value;
+  const err = document.getElementById('lg-err'), btn = document.getElementById('lg-go');
+  if (!em || !pw){ err.textContent = 'メールアドレスとパスワードを入れてください'; return; }
+  btn.disabled = true; btn.textContent = 'ログイン中…'; err.textContent = '';
+  try {
+    mcStore_(await mcAuthFetch_('token?grant_type=password', {email: em, password: pw}));
+    document.getElementById('lg-pass').value = '';
+    showApp_();
+  } catch(e){
+    err.textContent = (e && e.status === 400) ? 'メールアドレスかパスワードが違います' : ('ログインできませんでした: ' + ((e && e.message) || e));
+  } finally { btn.disabled = false; btn.textContent = 'ログイン'; }
+});
+
+function jobsFor(){ return who ? DATA.jobs.filter(j => j.tantou === who) : DATA.jobs; }
+
+function renderChips(){
+  const el = document.getElementById('chips');
+  const counts = {}, sentN = {};
+  DATA.jobs.forEach(j => { counts[j.tantou] = (counts[j.tantou]||0) + 1; if (ans[j.id] && ans[j.id].sent) sentN[j.tantou] = (sentN[j.tantou]||0) + 1; });
+  const names = DATA.tantou;
+  const lab = n => { const t = counts[n]||0, d = sentN[n]||0; return d >= t && t ? `<span class="n done">✅${d}/${t}</span>` : `<span class="n">${d}/${t}</span>`; };
+  el.innerHTML = [`<button class="chip" aria-pressed="${who===''}" data-who="">全員<span class="n">${DATA.jobs.length}</span></button>`]
+    .concat(names.map(n => `<button class="chip" aria-pressed="${who===n}" data-who="${esc(n)}">${esc(n.replace(/\s+/g,''))}${lab(n)}</button>`)).join('');
+  el.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => { who = b.dataset.who; render(); window.scrollTo({top:0}); }));
+}
+
+function reasons(j){
+  const r = [];
+  if (j.propagated) r.push('波及で完了');
+  if (j.siblingDoneCount > 1) r.push(`同じ案件のパターン${j.siblingDoneCount}件が完了`);
+  if (j.photos === 0) r.push('完了写真が見つからない');
+  else if (j.photoFolderMatch < 4) r.push('この工事の写真が見当たらない');
+  return r;
+}
+
+function renderList(){
+  const list = document.getElementById('list');
+  const js = jobsFor();
+  if (!js.length){ list.innerHTML = '<div class="empty">この担当の11月完了案件はありません</div>'; return; }
+  if (!who){
+    const ansText = a => !a || !a.v ? '' : (a.v === 'done' ? '回答：この金額でOK' : a.v === 'not' ? '回答：やってない' : `回答：金額がちがう → 正しい金額 ${a.amt != null ? yen(a.amt) : '未入力'}`) + (a.c ? `　「${esc(a.c)}」` : '');
+    list.innerHTML = '<div class="why">まず上の<b>自分の名前</b>をタップしてください（「全員」は見るだけで、ここでは答えられません）</div>' + js.map(j => { const a = ans[j.id] || {};
+      const state = a.sent ? '<span class="state sent">✅ 送信済み</span>' : (a.v ? '<span class="state draft">📝 未送信</span>' : '');
+      return `<article class="card${a.sent?' sent':''}">${state}<h2>${esc(j.bukken)} ${esc(j.room)}</h2><div class="koji">${esc(j.koji)}</div><div class="meta"><span>${esc(j.motouke)}</span><span>完了 ${esc(j.completeDate)}</span><span>担当 ${esc(j.tantou)}</span></div><div class="price"><span class="big">${yen(j.total)}</span><span class="tax">税抜・台帳の金額</span></div>${a.v ? `<div class="meta" style="margin-top:8px"><span class="${a.v==='done'?'tag ok':'tag warn'}">${ansText(a)}</span></div>` : ''}</article>`; }).join('');
+    return;
+  }
+  const allSent = js.length && js.every(j => ans[j.id] && ans[j.id].sent);
+  const banner = allSent ? `<div class="alldone">✅ ${esc(who)}さんの${js.length}件は全部送信済みです。ありがとうございました。（直したい時は、その案件のボタンを押し直して、もう一度送信してください）</div>` : '';
+  list.innerHTML = banner + js.map(j => {
+    const a = ans[j.id] || {};
+    const state = a.sent ? '<span class="state sent">✅ 送信済み</span>' : (a.v ? '<span class="state draft">📝 未送信</span>' : '');
+    const rs = reasons(j);
+    const warn = j.propagated || j.siblingDoneCount > 1 || j.photos === 0 || j.photoFolderMatch < 4;
+    const photo = j.photos === 0 ? '<span class="tag warn">完了写真が見つからない（フォルダ名に「完了」が無いと数えません）</span>'
+      : (j.photoFolderMatch >= 4 ? `<span class="tag ok">写真 ${j.photos}枚</span>` : `<span class="tag warn">写真 ${j.photos}枚（別の工事のものかも）</span>`);
+    return `<article class="card${warn?' warn':''}${a.v?' answered':''}${a.sent?' sent':''}" data-id="${esc(j.id)}">
+      ${state}<h2>${esc(j.bukken)} ${esc(j.room)}</h2>
+      <div class="koji">${esc(j.koji)}${j.patternLabel?` <span class="tag">${esc(j.patternLabel)}</span>`:''}</div>
+      <div class="meta"><span>${esc(j.motouke)}</span><span>完了 ${esc(j.completeDate)}</span>${who?'':`<span>担当 ${esc(j.tantou)}</span>`}</div>
+      <div class="price"><span class="big">${yen(j.total)}</span><span class="tax">税抜・台帳の金額</span></div>
+      ${j.items.length?`<ul class="items">${j.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul>`:''}
+      <div class="evidence">${photo}${j.propagated?'<span class="tag warn">波及で完了</span>':''}${j.siblingDoneCount>1?`<span class="tag warn">パターン${j.siblingDoneCount}件が完了</span>`:''}</div>
+      ${rs.length?`<div class="why">確認してほしい点：${rs.join('・')}</div>`:''}
+      <div class="ask">この金額で請求していいですか？</div>
+      <div class="seg" role="group" aria-label="回答">
+        <button data-v="done" aria-pressed="${a.v==='done'}">この金額でOK</button>
+        <button data-v="amt" aria-pressed="${a.v==='amt'||a.v==='part'}">金額がちがう</button>
+        <button data-v="not" aria-pressed="${a.v==='not'}">やってない</button>
+      </div>
+      ${(a.v==='amt'||a.v==='part')?`<div class="fix"><label for="amt-${esc(j.id)}">正しい金額（税抜）</label><input id="amt-${esc(j.id)}" class="amt" inputmode="numeric" placeholder="例 45000" value="${a.amt!=null?esc(a.amt):''}"><span class="diff">${a.amt!=null&&a.amt!==''?(Number(a.amt)-Number(j.total||0)>=0?'+':'')+yen(Number(a.amt)-Number(j.total||0)).replace('¥-','-¥'):''}</span></div>`:''}
+      <textarea rows="1" placeholder="ひとこと（例：便器交換はやっていない／追加でクロス1面）">${esc(a.c||'')}</textarea>
+    </article>`;
+  }).join('');
+  list.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
+    const id = b.closest('.card').dataset.id;
+    if (ans[id] && ans[id].v === b.dataset.v){
+      // 同じボタンをもう一度押したら取り消し(押し間違い用)。ひとことと金額も消す
+      delete ans[id]; save(); render(); toast('選択を取り消しました'); return;
+    }
+    ans[id] = Object.assign({}, ans[id], {v: b.dataset.v, at: new Date().toISOString(), who: who || null, sent: null});
+    save(); render();
+    if (b.dataset.v === 'amt'){ const el = document.getElementById('amt-' + id); if (el) el.focus(); }
+  }));
+  list.querySelectorAll('input.amt').forEach(t => {
+    t.addEventListener('input', () => {
+      const id = t.closest('.card').dataset.id;
+      const v = t.value.normalize('NFKC').replace(/[^0-9]/g, '');
+      ans[id] = Object.assign({}, ans[id], {amt: v === '' ? null : Number(v), at: new Date().toISOString(), sent: null});
+      save(); renderFoot();
+    });
+    t.addEventListener('change', () => renderList());
+  });
+  list.querySelectorAll('textarea').forEach(t => t.addEventListener('input', () => {
+    const id = t.closest('.card').dataset.id;
+    ans[id] = Object.assign({}, ans[id], {c: t.value, at: new Date().toISOString(), sent: null});
+    save(); renderFoot();
+  }));
+}
+
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(ans)); } catch(e){} }
+
+function renderFoot(){
+  const js = jobsFor();
+  const n = js.filter(j => ans[j.id] && ans[j.id].v).length;
+  const nn = js.filter(j => ans[j.id] && ans[j.id].v === 'not').length;
+  const np = js.filter(j => ans[j.id] && (ans[j.id].v === 'amt' || ans[j.id].v === 'part')).length;
+  const nmiss = js.filter(j => ans[j.id] && ans[j.id].v === 'amt' && (ans[j.id].amt == null)).length;
+  const nunsent = js.filter(j => ans[j.id] && ans[j.id].v && !ans[j.id].sent).length;
+  document.getElementById('prog').textContent = `${n} / ${js.length}`;
+  document.getElementById('bar').style.width = js.length ? (100*n/js.length)+'%' : '0%';
+  const st = document.getElementById('st');
+  st.textContent = n ? `${n}件回答（金額ちがう${np}・やってない${nn}）` + (nunsent ? `　未送信${nunsent}件` : '　✅全部送信済み') + (nmiss ? `　⚠正しい金額が未入力${nmiss}件` : '') + ((GAS || DB) ? '' : '　※試作：この端末に保存') : 'まだ回答がありません';
+  document.getElementById('send').disabled = !who || !n || nmiss > 0 || nunsent === 0;
+}
+
+function render(){ renderChips(); renderList(); renderFoot(); }
+
+// 開いた時にDBの最新回答(monthly_confirm_latest_v)を取り込む(2026-10-02)。
+// 目的=別の端末で開いても「✅送信済み」と答えた内容が出る。手元に新しい未送信の変更があればそちらを残す。
+// 読めない時(圏外など)は黙って手元だけで動く。ログインが切れていればログイン欄を出す(2026-10-15)。
+async function syncFromDb(){
+  if (!authOn() || !DATA) return false;
+  try {
+    const u = '/rest/v1/monthly_confirm_latest_v?month=eq.' + encodeURIComponent(DATA.month)
+            + '&select=estimate_id,tantou,answer,amount,comment,answered_at&limit=1000';
+    const r = await mcDbFetch_(u, {});
+    if (!r.ok) return false;
+    const rows = await r.json(); if (!Array.isArray(rows)) return false;
+    const T = {ok:'done', amt:'amt', not:'not'};
+    const jobIds = new Set(DATA.jobs.map(j => j.id));
+    let changed = false;
+    for (const row of rows){
+      const id = row.estimate_id; if (!id || !jobIds.has(id) || String(id).startsWith('E_TEST_')) continue;
+      const dbAt = Date.parse(row.answered_at || '') || 0;
+      const a = ans[id];
+      const localAt = a ? (Date.parse(a.at || '') || 0) : 0;
+      if (a && !a.sent && localAt > dbAt) continue;           // 手元の方が新しい未送信の直し → 残す
+      ans[id] = {v: T[row.answer] || row.answer, amt: row.amount == null ? null : Number(row.amount), c: row.comment || '',
+                 at: row.answered_at, who: row.tantou || null, sent: row.answered_at};
+      changed = true;
+    }
+    if (changed) save();
+    return true;
+  } catch(e){ return false; }
+}
+
+function toast(m){ const t = document.getElementById('toast'); t.textContent = m; t.classList.add('on'); setTimeout(()=>t.classList.remove('on'), 1800); }
+
+document.getElementById('send').addEventListener('click', async () => {
+  if (!who){ toast('先に自分の名前を選んでください'); return; }
+  // 送るのは自分の担当ぶんだけ。1回答=1行を「追記」する(上書きなし=誰かの回答を消す経路が無い。最新は読む側で採る)
+  const V = {done:'ok', amt:'amt', part:'amt', not:'not'};
+  const rows = [];
+  jobsFor().forEach(j => { const a = ans[j.id]; if (!a || !a.v || a.sent) return;   // 送信済みは送り直さない(直した時は sent が消える)
+    rows.push({month: DATA.month, estimate_id: j.id, tantou: who, answer: V[a.v] || a.v,
+      amount: (V[a.v] === 'amt') ? Number(a.amt) : null, comment: (a.c || '').slice(0,500) || null,
+      answered_at: a.at || new Date().toISOString(), device: DEVICE || null}); });
+  if (!rows.length) return;
+  const markSent = () => { const t = new Date().toISOString(); rows.forEach(r => { if (ans[r.estimate_id]) ans[r.estimate_id].sent = t; }); save(); render(); };
+  if (!authOn()){ markSent(); toast('保存しました（試作：この端末のみ）'); return; }
+  const btn = document.getElementById('send'); btn.disabled = true;
+  const st = document.getElementById('st');
+  let ok = false, lastErr = '';
+  for (let i = 0; i < 4 && !ok; i++){          // 回線やサーバーの一時的な不調は自動でやり直す(0,2,5,10秒)
+    if (i) { st.textContent = `送信をやり直しています(${i}回目)…`; await new Promise(r => setTimeout(r, [0,2000,5000,10000][i])); }
+    try {
+      const r = await mcDbFetch_('/rest/v1/monthly_confirm_answers', {method:'POST',
+        headers:{'Content-Type':'application/json', 'Prefer':'return=minimal'}, body: JSON.stringify(rows)});
+      if (r.status === 201) ok = true;
+      else { lastErr = 'HTTP ' + r.status; if (r.status === 400 || r.status === 403) break; }   // 中身・権限の問題はやり直しても同じ
+    } catch(e){ if (e && e.login){ lastErr = 'ログイン'; break; } lastErr = '通信'; }
+  }
+  if (ok){ try { localStorage.setItem(KEY + '_sent', new Date().toISOString()); } catch(e){} markSent(); toast('送信しました。ありがとうございます'); if (await syncFromDb()) render(); }
+  else toast(lastErr === 'ログイン' ? 'ログインしてから、もう一度「送信」を押してください（回答は残っています）'
+           : lastErr === '通信' ? '送信できませんでした。電波の良いところで再度お試しください' : `送信できませんでした(${lastErr})。山田まで連絡してください`);
+  btn.disabled = false; renderFoot();
+});
+
+async function unlock(pw){
+  const b = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({name:'PBKDF2', salt:b(ENC.salt), iterations:ENC.iter, hash:'SHA-256'}, km, {name:'AES-GCM', length:256}, false, ['decrypt']);
+  const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:b(ENC.iv)}, key, b(ENC.ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+document.getElementById('lockf').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const err = document.getElementById('lockerr'); err.textContent = '';
+  try {
+    const p = await unlock(document.getElementById('pw').value);
+    DATA = p.data; GAS = p.gas || ''; TOKEN = p.token || ''; DB = p.db || null;
+    try { sessionStorage.setItem(KEY + '_pw', document.getElementById('pw').value); } catch(e){}
+  } catch(e) { err.textContent = 'パスワードが違います'; return; }
+  await afterUnlock_();
+});
+(async () => {   // 同じタブで開き直した時だけ自動で開く
+  let pw = ''; try { pw = sessionStorage.getItem(KEY + '_pw') || ''; } catch(e){}
+  if (!pw) return;
+  try { const p = await unlock(pw); DATA = p.data; GAS = p.gas || ''; TOKEN = p.token || ''; DB = p.db || null; } catch(e){ return; }
+  await afterUnlock_();
+})();
+</script>
