@@ -316,6 +316,36 @@ html.dockR .ov.dock{inset:0 0 0 auto;height:auto;width:var(--dockW,360px);paddin
 html.dockR .dbar{flex-wrap:wrap}
 html.dockR .dbar .ovtabs{flex:1 1 100%;order:3}
 .phint{position:absolute;left:8px;bottom:6px;font-size:11px;color:#4d5860;background:rgba(255,255,255,.82);padding:1px 6px;border-radius:4px;pointer-events:none}
+.pins{position:absolute;inset:0;pointer-events:none}
+.fuda{position:absolute;transform:translate(-50%,-50%) scale(calc(1 / var(--pvs,1)));pointer-events:auto;display:flex;flex-direction:column;align-items:stretch;background:rgba(255,255,255,.95);border:1.5px solid #1a6fd6;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.3);color:#1d2226;font-size:12px;line-height:1.15;touch-action:manipulation;overflow:hidden}
+.fuda button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.fuda button:focus-visible{outline:2px solid #1a6fd6;outline-offset:-2px}
+.fuda .fn{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:54px;min-height:40px;padding:3px 7px;text-align:center}
+.fuda .fn b{font-size:13px;white-space:nowrap}
+.fuda .fn small{font-size:11px;color:#47515a;white-space:nowrap}
+.fuda .fn small.none{color:#8a949c}
+.fuda .fv{display:none}
+.fuda.on{border-width:2.5px;z-index:2}
+.fuda.on .fn{min-height:26px;background:#1a6fd6;color:#fff}
+.fuda.on .fn small{display:none}
+.fuda.on .fv{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#c9d0d6}
+.fuda .fv button{background:#fff;min-width:56px;min-height:42px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;color:#47515a;padding:2px 4px}
+.fuda .fv button b{font-size:15px;color:#1d2226}
+.fuda .fv button b.z{color:#a9b2b9;font-weight:400}
+.fuda .fv button.cur{background:#e4f0ff;box-shadow:inset 0 0 0 2px #1a6fd6}
+.fuda.sel{border-color:#c7281e;box-shadow:0 0 0 3px rgba(199,40,30,.28)}
+.ov.put .ovbody{cursor:copy}
+.fstrip{flex:none;display:flex;flex-wrap:nowrap;gap:6px;align-items:center;padding:4px 8px;border-bottom:1px solid var(--line);background:var(--warnbg);min-width:0}
+.fstrip[hidden]{display:none}
+.fstrip .fch{flex:1 1 0;min-width:0;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.fstrip .fch::-webkit-scrollbar{display:none}
+html.dockR .fstrip{flex-wrap:wrap}
+html.dockR .fstrip .fch{flex:1 1 100%;order:3}
+.fstrip .note{flex:none;font-size:12px;color:var(--warnink);white-space:nowrap}
+.fstrip .opt,.fstrip .btn.small{flex:none;min-height:40px;padding:3px 9px;font-size:13px;white-space:nowrap}
+.fstrip .opt.on{border-color:var(--pen);color:var(--pen);font-weight:700}
+.rp .rfu{position:absolute;transform:translate(-50%,-50%);background:rgba(255,255,255,.93);border:1px solid #1a6fd6;border-radius:5px;padding:1px 5px;font-size:11px;line-height:1.25;text-align:center;color:#1d2226;white-space:nowrap}
+.rp .rfu small{display:block;font-size:10px;color:#47515a}
 html.dockT .wrap{padding-top:calc(10px + env(safe-area-inset-top,0px) + var(--dockH,0px))}
 html.dockT .tabs{top:calc(env(safe-area-inset-top,0px) + var(--dockH,0px))}
 html.dockT .jump{top:calc(env(safe-area-inset-top,0px) + 46px + var(--dockH,0px))}
@@ -1141,7 +1171,7 @@ function dockSide() {   // 'T' = 上に貼り付ける / 'R' = 右に貼り付�
   if (w > h && w >= DOCK_KEEP + 300) return 'R';
   return h >= 780 ? 'T' : '';
 }
-const planHas = () => { const b = (R && R.info) || {}; return (Array.isArray(b.images) && b.images.length > 0) || planMarkCount() > 0; };
+const planHas = () => { const b = (R && R.info) || {}; return (Array.isArray(b.images) && b.images.length > 0) || planMarkCount() > 0 || fudaCount() > 0; };
 const dockFold = () => UI.dockShow ? false : (!!PREF.fold || !planHas());   // 図も書き込みも無い物件は、押すまで出さない(白紙が場所を取るだけになる)
 const planDocked = () => !!dockSide() && !UI.planShown && !dockFold();
 const planSig = () => { const c = planCur(); return (R ? R.id : '') + '|' + planSheets().map((m) => m.key).join(',') + '|' + c.key + '|' + (c.url ? 1 : 0); };
@@ -1165,7 +1195,7 @@ function planSync(fresh) {
   if (!planDocked()) { const was = o.classList.contains('dock'); o.hidden = true; o.classList.remove('dock'); if (fresh || was) planRender(); return; }
   o.hidden = false;
   if (!o.classList.contains('dock') || !$('pvBox') || UI.planSig !== planSig()) { if (!pvStroke) planRender(); }   // 図が替わった時だけ作り直す(押すたびに作り直すと、拡大と書きかけの線が消える)
-  else { planBarRefresh(); pvDrawAll(); }   // 線は描き直す(台帳の新しい版に差し替わった時に、古い線が残らないように)
+  else { planBarRefresh(); pvDrawAll(); pvPinsDraw(); }   // 線と札は描き直す(台帳の新しい版に差し替わった時に、古い線が残らないように)
 }
 let dockWas = '';
 function planResize() {
@@ -1175,23 +1205,24 @@ function planResize() {
 }
 function planToolsHtml() {
   const n = planMarks(planCur().key).length, dock = planDocked();
-  return `<button class="opt ${UI.planDraw ? 'on' : ''}" data-act="planDraw" aria-pressed="${!!UI.planDraw}">✎ ${dock && TOUCH ? '指で書く' : '書く'}</button><button class="btn small" data-act="planZoom">拡大</button><button class="btn small" data-act="planUndo" ${n ? '' : 'disabled'}>↩ 戻す</button><button class="btn small" data-act="planClear" ${n ? '' : 'disabled'}>全部消す</button>${dock ? '' : `<span class="note">${UI.planDraw ? '1本指で書く ・ 2本指で拡大と移動' : '「書く」を押すと、指で書き込めます'}</span>`}`;
+  return `<button class="opt ${UI.planDraw ? 'on' : ''}" data-act="planDraw" aria-pressed="${!!UI.planDraw}">✎ ${dock && TOUCH ? '指で書く' : '書く'}</button><button class="btn small" data-act="planZoom">拡大</button><button class="btn small" data-act="planUndo" ${n ? '' : 'disabled'}>↩ 戻す</button><button class="btn small" data-act="planClear" ${n ? '' : 'disabled'}>全部消す</button><button class="opt ${UI.fudaPut ? 'on' : ''}" data-act="fudaPut" aria-pressed="${!!UI.fudaPut}" title="図の上に部屋の札を置きます。札を押すと、その部屋の 壁・天井・床・巾木 を打てます">札を置く</button>${dock ? '' : `<span class="note">${UI.planDraw ? '1本指で書く ・ 2本指で拡大と移動' : '「書く」を押すと、指で書き込めます'}</span>`}`;
 }
 function planTabsHtml() { const sh = planSheets(), cur = planCur(); return sh.length > 1 ? sh.map((m, n) => `<button class="opt ${m.key === cur.key ? 'on' : ''}" data-act="plan" data-k="${esc(m.key)}">${esc(m.label || '図' + (n + 1))}${planMarks(m.key).length ? ' ✎' : ''}</button>`).join('') : ''; }
-function planBarRefresh() { const o = $('planOv'); if (o) o.classList.toggle('draw', !!UI.planDraw); const t = $('ptools'); if (t) t.innerHTML = planToolsHtml(); const b = $('ptabs'); if (b) b.innerHTML = planTabsHtml(); const h = $('phint'); if (h) h.textContent = planHint(); const z = $('dsize'); if (z) z.textContent = '大きさ ' + '小中大'[dockSize()]; }
+function planBarRefresh() { const o = $('planOv'); if (o) { o.classList.toggle('draw', !!UI.planDraw); o.classList.toggle('put', !!UI.fudaPut); } const fs = $('pfuda'); if (fs) { fs.hidden = !UI.fudaPut; fs.innerHTML = UI.fudaPut ? fudaStripHtml() : ''; } const t = $('ptools'); if (t) t.innerHTML = planToolsHtml(); const b = $('ptabs'); if (b) b.innerHTML = planTabsHtml(); const h = $('phint'); if (h) h.textContent = planHint(); const z = $('dsize'); if (z) z.textContent = '大きさ ' + '小中大'[dockSize()]; }
 // 図の画面を作る(開いた時・図を切り替えた時・図のURLが届いた時)。開いている間は、ほかの描き直しでは作り直さない
 function planRender() {
   const o = $('planOv'); if (!o || !R) return;
   const cur = planCur(); UI.planKey = cur.key;
   const dock = planDocked();
   if (dock && UI.planDraw == null) UI.planDraw = PREF.finger != null ? !!PREF.finger : TOUCH;   // 貼り付けた図は、最初から指で書ける。PC(マウス)は最初はオフ(図を引っぱって動かそうとした時に、線にならないように)
-  o.classList.toggle('dock', dock); o.classList.toggle('draw', !!UI.planDraw);
-  const box = `<div class="ovbody" id="pvBox"><div class="pz" id="pz">${cur.url ? `<img id="pvImg" src="${esc(cur.url)}" alt="間取図 ${esc(cur.label)}" draggable="false">` : '<div class="blank" id="pvImg"></div>'}<svg id="pvSvg" viewBox="0 0 1000 750" preserveAspectRatio="none" aria-hidden="true"></svg></div>${dock ? `<span class="phint" id="phint">${esc(planHint())}</span>` : ''}</div>`;
+  o.classList.toggle('dock', dock); o.classList.toggle('draw', !!UI.planDraw); o.classList.toggle('put', !!UI.fudaPut);
+  const strip = `<div class="fstrip" id="pfuda" ${UI.fudaPut ? '' : 'hidden'}>${UI.fudaPut ? fudaStripHtml() : ''}</div>`;
+  const box = `<div class="ovbody" id="pvBox"><div class="pz" id="pz">${cur.url ? `<img id="pvImg" src="${esc(cur.url)}" alt="間取図 ${esc(cur.label)}" draggable="false">` : '<div class="blank" id="pvImg"></div>'}<svg id="pvSvg" viewBox="0 0 1000 750" preserveAspectRatio="none" aria-hidden="true"></svg><div class="pins" id="pvPins"></div></div>${dock ? `<span class="phint" id="phint">${esc(planHint())}</span>` : ''}</div>`;
   o.innerHTML = dock
-    ? `<div class="dbar"><div class="ptools" id="ptools">${planToolsHtml()}</div><div class="ovtabs" id="ptabs">${planTabsHtml()}</div><div class="dctl"><button class="btn small" data-act="planSize" id="dsize">大きさ ${'小中大'[dockSize()]}</button><button class="btn small" data-act="planFull">全画面</button><button class="btn small" data-act="planOpen">たたむ</button></div></div>${box}`
+    ? `<div class="dbar"><div class="ptools" id="ptools">${planToolsHtml()}</div><div class="ovtabs" id="ptabs">${planTabsHtml()}</div><div class="dctl"><button class="btn small" data-act="planSize" id="dsize">大きさ ${'小中大'[dockSize()]}</button><button class="btn small" data-act="planFull">全画面</button><button class="btn small" data-act="planOpen">たたむ</button></div></div>${strip}${box}`
     : `<div class="ovbar"><b>${cur.url ? '間取図 ' + esc(cur.label) : '白紙(図を描く)'}</b><button class="btn small" data-act="planClose">閉じる</button></div>
   <div class="ptools" id="ptools">${planToolsHtml()}</div>
-  ${box}
+  ${strip}${box}
   <div class="ovtabs" id="ptabs">${planTabsHtml()}</div>`;
   UI.planSig = planSig();
   planMount();
@@ -1200,10 +1231,10 @@ function renderPlan() { planSync(true); const f = $('foot'); if (f) f.innerHTML 
 // 見ている位置と大きさ。bw×bh = 等倍の時の図の大きさ、cw×ch = 枠の大きさ、H = 図の高さ(幅を1000とした値)
 const PV = { s: 1, tx: 0, ty: 0, bw: 0, bh: 0, cw: 0, ch: 0, H: 750 };
 const PP = new Map();   // 今さわっている指
-let pvStroke = null, pvGest = null, pvPan = null, pvBlockDraw = false;
+let pvStroke = null, pvGest = null, pvPan = null, pvBlockDraw = false, pvTap = null;
 function planMount() {
   const box = $('pvBox'); if (!box) return;
-  PV.s = 1; PV.tx = 0; PV.ty = 0; PP.clear(); pvStroke = pvGest = pvPan = null; pvBlockDraw = false;
+  PV.s = 1; PV.tx = 0; PV.ty = 0; PP.clear(); pvStroke = pvGest = pvPan = pvTap = null; pvBlockDraw = false;
   const img = $('pvImg'); if (img && img.tagName === 'IMG' && !img.complete) img.addEventListener('load', pvLayout, { once: true });
   box.addEventListener('pointerdown', pvDown); box.addEventListener('pointermove', pvMove);
   box.addEventListener('pointerup', pvUp); box.addEventListener('pointercancel', pvUp);
@@ -1221,24 +1252,29 @@ function pvLayout() {
   PV.bw = bw; PV.bh = bh; PV.H = (saved && Number(saved.h) > 0) ? Number(saved.h) : Math.round(1000 * asp);
   pz.style.width = bw + 'px'; pz.style.height = bh + 'px';
   svg.setAttribute('viewBox', `0 0 1000 ${PV.H}`);
-  pvApply(); pvDrawAll();
+  pvApply(); pvDrawAll(); pvPinsDraw();
 }
 function pvApply() {
   const w = PV.bw * PV.s, h = PV.bh * PV.s;
   PV.tx = w <= PV.cw ? (PV.cw - w) / 2 : Math.min(0, Math.max(PV.cw - w, PV.tx));
   PV.ty = h <= PV.ch ? (PV.ch - h) / 2 : Math.min(0, Math.max(PV.ch - h, PV.ty));
-  const pz = $('pz'); if (pz) pz.style.transform = `translate(${PV.tx}px,${PV.ty}px) scale(${PV.s})`;
+  const pz = $('pz'); if (pz) { pz.style.transform = `translate(${PV.tx}px,${PV.ty}px) scale(${PV.s})`; pz.style.setProperty('--pvs', PV.s); }   // --pvs = 札を、拡大しても同じ大きさで出すための数
 }
 function pvZoomAt(s, cx, cy) { s = Math.min(5, Math.max(1, s)); const px = (cx - PV.tx) / PV.s, py = (cy - PV.ty) / PV.s; PV.s = s; PV.tx = cx - px * s; PV.ty = cy - py * s; pvApply(); }
 const pvPt = (e) => { const r = $('pvBox').getBoundingClientRect(); const x = (e.clientX - r.left - PV.tx) / PV.s, y = (e.clientY - r.top - PV.ty) / PV.s; return [Math.round(Math.min(Math.max(x / PV.bw, 0), 1) * 1000), Math.round(Math.min(Math.max(y / PV.bh, 0), 1) * PV.H)]; };
 function pvDrawAll() { const svg = $('pvSvg'); if (svg) svg.innerHTML = planMarks(planCur().key).map(planPath).join('') + (pvStroke ? planPath(pvStroke.pts) : ''); }
 function pvDown(e) {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (e.target.closest && e.target.closest('.fuda')) return;   // 札は押すだけ(線を書かない・図を動かさない)
   const pen = e.pointerType === 'pen';
   if (!pen && pvStroke && pvStroke.pen) { e.preventDefault(); return; }   // ペンで書いている間に触れた手は数えない(線が切れない)
   e.preventDefault(); try { $('pvBox').setPointerCapture(e.pointerId); } catch (_) {}
   PP.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (pen) {   // ペンはいつでも線(「指で書く」がオフでも、手が先に触れていても)
+  if (UI.fudaPut && PP.size < 2) {   // 札を置く間: 押した所に札を置く(引いたら図を動かす)。線は書かない(ペンでも)
+    pvStroke = null; pvTap = { id: e.pointerId, x: e.clientX, y: e.clientY }; pvPan = { id: e.pointerId, x: e.clientX, y: e.clientY, tx: PV.tx, ty: PV.ty }; return;
+  }
+  if (UI.fudaPut) pvTap = null;
+  if (pen && !UI.fudaPut) {   // ペンはいつでも線(「指で書く」がオフでも、手が先に触れていても)
     pvGest = null; pvPan = null;
     pvStroke = { id: e.pointerId, pen: true, pts: [Math.round(Math.min(60, Math.max(20, 60 / PV.s))), ...pvPt(e)] }; pvDrawAll(); return;
   }
@@ -1273,6 +1309,7 @@ function pvUp(e) {
   PP.delete(e.pointerId);
   if (pvGest && PP.size < 2) pvGest = null;
   if (PP.size === 0) pvBlockDraw = false;
+  if (pvTap && pvTap.id === e.pointerId) { const t = pvTap; pvTap = null; if (e.type !== 'pointercancel' && UI.fudaPut && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 10) fudaPlace(e); }
   if (pvPan && pvPan.id === e.pointerId) pvPan = null;
   if (pvStroke && pvStroke.id === e.pointerId) {
     const st = pvStroke; pvStroke = null;
@@ -1289,6 +1326,63 @@ function planAdd(pts) {
   cur.s.push(pts); P[key] = cur; UI.planCut = null; UI.planPicked = true;
   changed(); pvDrawAll(); planBarRefresh();
 }
+// ---- 図の上の「部屋の札」(2026-12-14 の希望「間取り図に直接数値を入力する欄とかできたら内装工事の見積もりとかもっと楽になる」) ----
+// 図の上に部屋の札を置き、札を押してその部屋の 壁・天井・床・巾木 を打つ。数は部屋の行と同じ物(rooms の wall・ceil・floorQty・haba)で、札が持つのは場所だけ。
+// 場所は部屋に持つ: r.pin = { k: 図の鍵, x, y, h }(x・y は図の幅・高さを 1000 とした数・h は図の高さ=読む画面で使う)。部屋の名前を変えても・外しても、札は部屋に付いてくる。
+// 打つ所は行の欄をそのまま使う(札を押す → 行の欄に入る → 数字ボタンが出る)。「次へ」の順番も行と同じ。
+const FUDA_F = ['wall', 'ceil', 'floorQty', 'haba'], FUDA_L = { wall: '壁', ceil: '天', floorQty: '床', haba: '巾' };
+const fudaHere = (r) => !!(r && r.pin && r.pin.k === planCur().key);
+const fudaCount = () => ((R && R.doc && R.doc.rooms) || []).filter((r) => r && r.pin).length;
+const fudaVal = (r, f) => { const v = String(HD.roomGet(r, f) == null ? '' : HD.roomGet(r, f)); return +v > 0 ? v : ''; };
+const fudaOne = (r) => !!r.floor && !needFloorQty(r);   // 床が1式の部屋(㎡を打たない)
+const fudaParts = (r) => FUDA_F.map((f) => (f === 'floorQty' && fudaOne(r)) ? '床1式' : (fudaVal(r, f) ? FUDA_L[f] + fudaVal(r, f) : '')).filter(Boolean);
+const fudaSum = (r) => fudaParts(r).join(' ');
+const fudaSumHtml = (r) => { const a = fudaParts(r); return a.length > 2 ? esc(a.slice(0, 2).join(' ')) + '<br>' + esc(a.slice(2).join(' ')) : esc(a.join(' ')); };   // 3つ以上は2段(札の幅を広げない)
+function fudaHtml(r, i) {
+  const on = !UI.fudaPut && !!UI.fudaOn && UI.fudaOn.i === i, sel = !!UI.fudaPut && UI.fudaSel === i; const sum = fudaSum(r);
+  const cell = (f) => { const v = (f === 'floorQty' && fudaOne(r)) ? '1式' : fudaVal(r, f); const lbl = (f === 'floorQty' && r.floor) ? floorKind(r.floor) : FUDA_L[f]; return `<button type="button" class="${on && UI.fudaOn.f === f ? 'cur' : ''}" data-act="fuda" data-i="${i}" data-f="${f}" aria-label="${esc(r.name)}の${FUDA_L[f]}">${esc(lbl)}<b class="${v ? '' : 'z'}">${v ? esc(v) : '－'}</b></button>`; };
+  return `<div class="fuda${on ? ' on' : ''}${sel ? ' sel' : ''}" data-fi="${i}" style="left:${r.pin.x / 10}%;top:${r.pin.y / 10}%"><button type="button" class="fn" data-act="fuda" data-i="${i}" aria-label="${esc(r.name)}の札。押すと数を打てます"><b>${esc(r.name)}</b><small class="${sum ? '' : 'none'}">${sum ? fudaSumHtml(r) : '押して打つ'}</small></button><div class="fv">${FUDA_F.map(cell).join('')}</div></div>`;
+}
+function pvPinsDraw() { const p = $('pvPins'); if (!p || !R) return; p.innerHTML = R.doc.rooms.map((r, i) => fudaHere(r) ? fudaHtml(r, i) : '').join(''); }
+function fudaStripHtml() {
+  const rs = R.doc.rooms, sel = rs[UI.fudaSel];
+  return `<span class="note">${sel ? `「${esc(sel.name)}」の場所を図の上で押す` : '部屋を選んでください'}</span><div class="fch">` + rs.map((r, i) => `<button class="opt ${UI.fudaSel === i ? 'on' : ''}" data-act="fudaSel" data-i="${i}">${esc(r.name)}${r.pin ? (fudaHere(r) ? ' ✓' : ' (別の図)') : ''}</button>`).join('') + `</div><button class="btn small" data-act="fudaOff" ${sel && sel.pin ? '' : 'disabled'}>外す</button><button class="btn small" data-act="fudaPut">おわり</button>`;
+}
+// 札を置く(置く間に、図の上を押した時)
+function fudaPlace(e) {
+  const box = $('pvBox'); if (!box || !R) return;
+  const b = box.getBoundingClientRect(); const fx = (e.clientX - b.left - PV.tx) / PV.s / PV.bw, fy = (e.clientY - b.top - PV.ty) / PV.s / PV.bh;
+  if (!(fx >= 0 && fx <= 1 && fy >= 0 && fy <= 1)) return;   // 図の外には置かない
+  const rs = R.doc.rooms, r = rs[UI.fudaSel]; if (!r) return;
+  const fresh = !r.pin;   // 初めて置いた(=順番に置いている途中)か、置いてある札を動かしたか
+  r.pin = { k: planCur().key, x: Math.round(fx * 1000), y: Math.round(fy * 1000), h: PV.H };
+  UI.planPicked = true; changed();
+  let n = -1; for (let j = 1; j <= rs.length; j++) { const t = (UI.fudaSel + j) % rs.length; if (!rs[t].pin) { n = t; break; } }
+  if (n < 0 && fresh) { UI.fudaPut = false; planBarRefresh(); pvLayout(); toast('札を置きました。札を押すと、その部屋の数を打てます'); }   // 最後の1枚を置いたら、置くのを終わる
+  else { if (n >= 0 && fresh) UI.fudaSel = n; planBarRefresh(); pvPinsDraw(); }   // 動かしただけの時は、そのまま続けて直せる(「おわり」で終わる)
+}
+// 札を押した: その部屋の欄へ(f を言わない時は、まだ空の欄から)
+function fudaGo(i, f) {
+  const r = R.doc.rooms[i]; if (!r) return;
+  if (!f) f = FUDA_F.find((x) => (x !== 'floorQty' || needFloorQty(r)) && !fudaVal(r, x)) || 'wall';
+  if (f === 'floorQty' && !needFloorQty(r)) {   // 床の種類がまだ(または1式の部屋): 行の「床」を押したのと同じ(CF 貼替 → CF 重張 → FT 貼替 → FT 重張 → なし)
+    r.floor = FLOOR_SEQ[(FLOOR_SEQ.indexOf(r.floor || '') + 1) % FLOOR_SEQ.length]; changed(); rerender(null);
+    if (!needFloorQty(r)) { UI.fudaOn = { i, f }; pvPinsDraw(); return; }
+  }
+  if (UI.planShown) { UI.planShown = false; const o = $('planOv'); if (o) { if (planDocked()) planSync(); else o.hidden = true; } }   // 大きく開いている時は閉じて、行の欄へ
+  if (UI.tab !== 'rooms') { UI.tab = 'rooms'; UI.band = 0; rerender(null); }
+  const el = $(fid(i, f)); if (!el) return;
+  el.focus({ preventScroll: true }); seeInput(el);
+}
+// 打っている欄の部屋の札を、ひらいた形にする(どの部屋の・どの欄を打っているかが図の上で分かる)
+function fudaMark(t) {
+  const d = t && t.dataset; const on = (d && d.room != null && d.field) ? { i: +d.room, f: FUDA_F.includes(d.field) ? d.field : 'wall' } : null;
+  const a = UI.fudaOn; if ((!a && !on) || (a && on && a.i === on.i && a.f === on.f)) return;
+  UI.fudaOn = on; pvPinsDraw();
+}
+document.addEventListener('focusin', (e) => { if (R && isRoomNum(e.target)) fudaMark(e.target); });
+document.addEventListener('focusout', () => { setTimeout(() => { if (R && !isRoomNum(document.activeElement)) fudaMark(null); }, 260); });
+document.addEventListener('input', (e) => { if (R && e.target && e.target.dataset && e.target.dataset.room != null && $('pvPins')) setTimeout(pvPinsDraw, 0); });   // 打った数を、札にもすぐ出す(数を入れる処理のあとで描く)
 window.addEventListener('resize', planResize);
 // 右に下書きが出る大きさ。スマホでは右の下書きを作らない(見えないのに押すたび作っていた)。
 // iPad は縦向きでも右に出す(幅740以上で、高さもある時。スマホの横向きは高さが無いので入らない)
@@ -1407,6 +1501,7 @@ function renderParts() {
   const st = $('set'); if (st) { st.hidden = !UI.setOpen; st.innerHTML = UI.setOpen ? setHtml() : ''; }
   const g = $('gear'); if (g) g.setAttribute('aria-expanded', String(!!UI.setOpen));
   put('foot', footHtml()); if (WIDE.matches) put('draft', draftHtml());
+  if ($('pvPins')) { const fs = $('pfuda'); if (fs && UI.fudaPut) fs.innerHTML = fudaStripHtml(); pvPinsDraw(); }   // 部屋を足した・外した・名前や数を変えた時に、図の上の札と置く帯も合わせる(古い札が残ると、押した時に別の部屋に入る)
 }
 function renderDraftOnly() {
   const f = $('foot'); if (f) f.innerHTML = footHtml();
@@ -1564,6 +1659,14 @@ function act(el) {
     case 'planSize': PREF.size = (dockSize() + 1) % 3; savePref(); dockApply(); pvLayout(); planBarRefresh(); return;
     case 'planDraw': UI.planDraw = !UI.planDraw; if (planDocked()) { PREF.finger = UI.planDraw; savePref(); } planBarRefresh(); return;
     case 'planZoom': pvZoomAt(PV.s < 1.5 ? 2 : PV.s < 2.5 ? 3 : 1, PV.cw / 2, PV.ch / 2); return;
+    case 'fudaPut': {   // 札を置く・おわり
+      UI.fudaPut = !UI.fudaPut;
+      if (UI.fudaPut) { const rs = doc.rooms; let i = rs.findIndex((r) => !r.pin); if (i < 0) i = rs.findIndex((r) => !fudaHere(r)); UI.fudaSel = i < 0 ? 0 : i; UI.fudaOn = null; const a = document.activeElement; if (a && isRoomNum(a)) a.blur(); }
+      planBarRefresh(); pvLayout(); return;
+    }
+    case 'fudaSel': UI.fudaSel = +d.i; planBarRefresh(); pvPinsDraw(); return;
+    case 'fudaOff': { const r = doc.rooms[UI.fudaSel]; if (!r || !r.pin) return; delete r.pin; changed(); planBarRefresh(); pvPinsDraw(); return; }
+    case 'fuda': { if (!doc.rooms[+d.i]) return; if (UI.fudaPut) { UI.fudaSel = +d.i; planBarRefresh(); pvPinsDraw(); return; } fudaGo(+d.i, d.f || ''); return; }   // 置く間は、押した札を選ぶ(次に押した所へ動かす)
     case 'planUndo': { const key = planCur().key, p = doc.plan && doc.plan[key]; if (!p || !p.s.length) return; p.s.pop(); if (!p.s.length) delete doc.plan[key]; changed(); pvDrawAll(); planBarRefresh(); return; }
     case 'planClear': { const key = planCur().key, p = doc.plan && doc.plan[key]; if (!p || !p.s.length) return; UI.planCut = { id: R.id, key, p: JSON.parse(JSON.stringify(p)) }; delete doc.plan[key]; changed(); pvDrawAll(); planBarRefresh(); toast('書き込みを消しました', { act: 'planRestore', label: '戻す' }); return; }
     case 'planRestore': { const u = UI.planCut; UI.planCut = null; $('toast').hidden = true; if (!u || u.id !== R.id || (doc.plan && doc.plan[u.key])) return; (doc.plan || (doc.plan = {}))[u.key] = u.p; changed(); pvDrawAll(); planBarRefresh(); if (!UI.planShown) renderDraftOnly(); return; }
@@ -1778,7 +1881,7 @@ document.addEventListener('focusout', (e) => {
   const t = e.target; if (isRoomNum(t)) lastNum = { i: +t.dataset.room, id: t.id, t: Date.now() };
   setTimeout(() => { const a = document.activeElement; if (!isTyping(a) || kpFor(a)) document.body.classList.remove('kb'); if (!isRoomNum(a)) { setStepLabels(null); markCol(null); } if (!kpFor(a)) kpHide(); }, 250);
 });
-document.addEventListener('mousedown', (e) => { if (e.target.closest && e.target.closest('.next,.plus,#kp')) e.preventDefault(); });   // 「次へ」や数字ボタンを押しても、欄から出ない(キーボードを閉じない)
+document.addEventListener('mousedown', (e) => { if (e.target.closest && e.target.closest('.next,.plus,#kp,.fuda')) e.preventDefault(); });   // 「次へ」や数字ボタンを押しても、欄から出ない(キーボードを閉じない)
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && isRoomNum(e.target) && R) { e.preventDefault(); act({ dataset: { act: 'step', i: e.target.dataset.room } }); } });
 window.addEventListener('scroll', () => { if (R && !bandRaf) bandRaf = requestAnimationFrame(markBand); }, { passive: true });
 
@@ -1831,7 +1934,7 @@ async function renderRead(id) {
   const key = 'tick:' + id; const ticks = (await store.get(key)) || {};
   const L = (row.doc && row.doc.lines) || [];
   let planSec = '';   // 間取図の書き込み(図は後から読むので、届いたら描き直す)
-  if (Object.values((row.doc && row.doc.plan) || {}).some((p) => p && Array.isArray(p.s) && p.s.length)) {
+  if (Object.values((row.doc && row.doc.plan) || {}).some((p) => p && Array.isArray(p.s) && p.s.length) || ((row.doc && row.doc.rooms) || []).some((r) => r && r.pin)) {
     planSec = '<div class="row"><div class="lbl">間取図の書き込み</div><div class="note">読み込み中です…</div></div>';
     readPlanHtml(row).then((h) => { planSec = h; draw(); }).catch(() => {});
   }
@@ -1858,13 +1961,17 @@ async function renderRead(id) {
 // 読む画面に出す、間取図の書き込み。図が読めない時は、書き込みだけ白地に出す
 async function readPlanHtml(row) {
   const P = (row.doc && row.doc.plan) || {}; const keys = Object.keys(P).filter((k) => P[k] && Array.isArray(P[k].s) && P[k].s.length);
+  const pins = ((row.doc && row.doc.rooms) || []).filter((r) => r && r.pin && r.pin.k);   // 図の上の部屋の札(場所と、その部屋の数)
+  pins.forEach((r) => { if (!keys.includes(r.pin.k)) keys.push(r.pin.k); });
+  const hOf = (k) => { const a = P[k] && Number(P[k].h) > 0 ? Number(P[k].h) : 0; const b = pins.find((r) => r.pin.k === k && Number(r.pin.h) > 0); return a || (b ? Number(b.pin.h) : 750); };
+  const pinHtml = (k) => pins.filter((r) => r.pin.k === k).map((r) => { const s = fudaSum(r); return `<span class="rfu" style="left:${Number(r.pin.x) / 10}%;top:${Number(r.pin.y) / 10}%">${esc(r.name)}${s ? `<small>${fudaSumHtml(r)}</small>` : ''}</span>`; }).join('');
   const refs = keys.filter((k) => k !== PLAN_BLANK); let info = null, urls = {};
   if (refs.length) {
     try { info = await fetchInfo(row.bukken); } catch (_) { info = await store.get('bk:' + norm(row.bukken)); }
     try { urls = await Api.planUrls(refs); } catch (_) {}
   }
   const label = (k) => k === PLAN_BLANK ? '白紙' : ((((info && info.images) || []).find((m) => m.driveId === k) || {}).label || '間取図');
-  return `<div class="row"><div class="lbl">間取図の書き込み</div>${keys.map((k) => { const h = Number(P[k].h) > 0 ? Number(P[k].h) : 750; return `<div><div class="note">${esc(label(k))}${(k !== PLAN_BLANK && !urls[k]) ? '(図は読めませんでした。書き込みだけ出しています)' : ''}</div><div class="rp" style="aspect-ratio:1000/${h}">${urls[k] ? `<img src="${esc(urls[k])}" alt="">` : ''}<svg viewBox="0 0 1000 ${h}" preserveAspectRatio="none" aria-hidden="true">${P[k].s.map(planPath).join('')}</svg></div></div>`; }).join('')}</div>`;
+  return `<div class="row"><div class="lbl">間取図の書き込み</div>${keys.map((k) => { const h = hOf(k); return `<div><div class="note">${esc(label(k))}${(k !== PLAN_BLANK && !urls[k]) ? '(図は読めませんでした。書き込みだけ出しています)' : ''}</div><div class="rp" style="aspect-ratio:1000/${h}">${urls[k] ? `<img src="${esc(urls[k])}" alt="">` : ''}<svg viewBox="0 0 1000 ${h}" preserveAspectRatio="none" aria-hidden="true">${((P[k] && P[k].s) || []).map(planPath).join('')}</svg>${pinHtml(k)}</div></div>`; }).join('')}</div>`;
 }
 // 別の部屋を開いても、前の部屋の未送信を送れるようにする(カレンダーの枠は部屋ごとに開き直すため)
 const snapshotOf = (doc) => { const lines = sendLines(HD.buildLines(doc, byNo(doc.priceCol))); return JSON.parse(JSON.stringify(Object.assign({}, doc, { lines, total: HD.totalOf(lines), savedFrom: 'page-v1' }))); };
@@ -2016,6 +2123,7 @@ async function loadPlan(bukken) {
 async function openEditor(p) {
   OPEN_P = p; R = null; SYNCING = true; openTry = 0; planAt = 0; clearTimeout(openT);
   UI.planPicked = false; UI.dockShow = false;   // 図の選び方・白紙を出したかは、下書きごと
+  UI.fudaPut = false; UI.fudaOn = null; UI.fudaSel = 0;   // 札を置く途中・ひらいた札も、下書きごと
   let ok = false;
   try {
     // 1) 手元の内容で先に出す(通信を待たない)。物件が分かっていれば、ここで押し始められる
