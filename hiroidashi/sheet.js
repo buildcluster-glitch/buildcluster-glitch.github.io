@@ -161,16 +161,31 @@
   const faceReason = (r, f) => isKashitsu(r, f) ? '過失(汚損破損)' : (r.reasons || []).filter((x) => !/過失/.test(x)).join('・');
   // クロスカラーリング(張替えずに塗る・単価表344)も面ごと(r.fc = 面→印。全・東西南北・天)。同じ部屋で「東面は張替、ほかはカラーリング」が多い。アクセントは張替だけ
   const CROSS_COLOR = 344;
-  const isColor = (r, f) => f !== 'ア' && !!(r.fc && r.fc[f]);
+  // 塗装(2026-12-14 「クロカラの他に塗装も」): 塗装仕上げの壁・天井を塗り直す。印は同じ r.fc に 2 で入れる(1 = クロスカラーリング)。アクセントは張替だけ
+  //   単価表に壁・天井の塗装(㎡)の品目がまだ無いので、名前だけの行にする。額は歯車で打つ ㎡ 単価(doc.paintWall・doc.paintCeil)。空なら「単価を確認」
+  //   単価表に品目ができたら PAINT_NO に番号を入れる(端末の単価表にその番号がある時だけ、そちらの名前と額を使う)
+  const PAINT_NO = { wall: null, ceil: null };
+  const PAINT_NAME = { wall: '壁塗装(下地調整費含む)', ceil: '天井塗装(下地調整費含む)' };
+  const PAINT_CAT = '塗装工事';
+  const isPaint = (r, f) => f !== 'ア' && !!(r.fc && Number(r.fc[f]) === 2);
+  const isColor = (r, f) => f !== 'ア' && !!(r.fc && r.fc[f]) && !isPaint(r, f);
+  const faceKind = (r, f) => isPaint(r, f) ? '塗装' : isColor(r, f) ? 'クロカラ' : '貼替';
+  // 面の工事を決める(kind = 貼替・クロカラ・塗装)。天井は setCeilKind を使う
+  const setFaceKind = (r, f, kind) => { if (f === 'ア') return; const fc = r.fc || (r.fc = {}); if (kind === '塗装') fc[f] = 2; else if (kind === 'クロカラ') fc[f] = 1; else delete fc[f]; };
+  const PAINT_FACES = ['全', '天', ...FACE4];
+  // 仕上げ(歯車): その部屋の壁・天井を、塗装(または、もとのクロス)にそろえる。クロスに戻す時は塗装の印だけ外す(クロカラの印は残す)
+  const applyFinish = (r, fin) => { const fc = r.fc || (r.fc = {}); PAINT_FACES.forEach((f) => { if (fin === '塗装') fc[f] = 2; else if (Number(fc[f]) === 2) delete fc[f]; }); if (fin === '塗装') r.ceilType = 'クロス'; return r; };
+  const setFinish = (doc, fin) => { doc.finish = fin === '塗装' ? '塗装' : ''; (doc.rooms || []).forEach((r) => applyFinish(r, doc.finish)); };
+  const usesPaint = (doc) => (doc.rooms || []).some((r) => PAINT_FACES.some((f) => isPaint(r, f)));   // 塗装の印が1つでもある
   // 天井の工事(2026-11-29 山田「天井はクロカラとジプトン塗装とかも行で完結できるように」): 今の天井(クロス・ジプトン)× やること
-  //   クロス貼替=335 / クロカラ(クロスカラーリング)=344 / ジプトン塗装=370 / ジプトン貼替(クロス貼替・ジプトンパテ処理共)=336
+  //   クロス貼替=335 / クロカラ(クロスカラーリング)=344 / ジプトン塗装=370 / ジプトン貼替(クロス貼替・ジプトンパテ処理共)=336 / 塗装(塗装仕上げの天井を塗り直す・番号は PAINT_NO)
   //   控えの字は前のまま: r.ceilType = 'クロス'・'ジプトン'(=336)、カラーリングは r.fc['天']。新しい字は 'ジプトン塗装'(=370)だけ
-  const CEIL_KINDS = ['クロス貼替', 'クロカラ', 'ジプトン塗装', 'ジプトン貼替'];
-  const CEIL_NO = { 'クロス貼替': 335, 'クロカラ': CROSS_COLOR, 'ジプトン塗装': 370, 'ジプトン貼替': 336 };
-  const ceilKind = (r) => isColor(r, '天') ? 'クロカラ' : r.ceilType === 'ジプトン塗装' ? 'ジプトン塗装' : r.ceilType === 'ジプトン' ? 'ジプトン貼替' : 'クロス貼替';
+  const CEIL_KINDS = ['クロス貼替', 'クロカラ', 'ジプトン塗装', 'ジプトン貼替', '塗装'];   // 行のボタンを押すと、この順に替わる。塗装は最後(今までの4つの、押す回数を変えない)
+  const CEIL_NO = { 'クロス貼替': 335, 'クロカラ': CROSS_COLOR, 'ジプトン塗装': 370, 'ジプトン貼替': 336, '塗装': null };
+  const ceilKind = (r) => isPaint(r, '天') ? '塗装' : isColor(r, '天') ? 'クロカラ' : r.ceilType === 'ジプトン塗装' ? 'ジプトン塗装' : r.ceilType === 'ジプトン' ? 'ジプトン貼替' : 'クロス貼替';
   const setCeilKind = (r, kind) => {
     r.ceilType = kind === 'ジプトン塗装' ? 'ジプトン塗装' : kind === 'ジプトン貼替' ? 'ジプトン' : 'クロス';
-    if (kind === 'クロカラ') (r.fc || (r.fc = {}))['天'] = 1; else if (r.fc) delete r.fc['天'];
+    if (kind === 'クロカラ') (r.fc || (r.fc = {}))['天'] = 1; else if (kind === '塗装') (r.fc || (r.fc = {}))['天'] = 2; else if (r.fc) delete r.fc['天'];
   };
   const fieldOf = (f) => ({ '全': 'wall', '天': 'ceil', 'ア': 'acc', '床': 'floorQty' })[f] || ('fq:' + f);
   const roomGet = (r, f) => f.startsWith('fq:') ? ((r.fq || {})[f.slice(3)] || '') : (r[f] == null ? '' : r[f]);
@@ -230,7 +245,15 @@
     (doc.rooms || []).forEach((r) => {
       const k = 'r:' + r.name + ':';
       // クロスは1面1行。原因と負担は面ごと(過失の面だけ入居者)。カラーリングの印がある面は、張替(335・336)の代わりに 344。材料の字(無地量産クロス)は付けない
-      const cross = (suffix, no, qty, f, part, material) => { const col = isColor(r, f); const reason = faceReason(r, f); const mat = col ? '' : material; out.push(mk(k + suffix, col ? CROSS_COLOR : no, { src: 'num', room: r.name, qty, part, reason, material: mat, specs: [part, reason, mat].filter(Boolean).join(' '), burden: isKashitsu(r, f) ? '入居者' : '家主' })); };
+      const cross = (suffix, no, qty, f, part, material) => {
+        if (isPaint(r, f)) {   // 塗装: 単価表に品目があればその行、無ければ名前だけの行(額は歯車の ㎡ 単価。空なら「単価を確認」)
+          const kind = f === '天' ? 'ceil' : 'wall'; const pn = PAINT_NO[kind]; const reason = faceReason(r, f);
+          const o = { src: 'num', room: r.name, qty, part, reason, material: '', specs: [part, reason].filter(Boolean).join(' '), burden: isKashitsu(r, f) ? '入居者' : '家主' };
+          if (pn != null && by[pn]) { out.push(mk(k + suffix, pn, o)); return; }
+          const p = NUM(doc[kind === 'ceil' ? 'paintCeil' : 'paintWall']);
+          out.push(mk(k + suffix, null, Object.assign(o, { name: PAINT_NAME[kind], unit: '㎡', cat: PAINT_CAT, price: p, askPrice: !p }))); return;
+        }
+        const col = isColor(r, f); const reason = faceReason(r, f); const mat = col ? '' : material; out.push(mk(k + suffix, col ? CROSS_COLOR : no, { src: 'num', room: r.name, qty, part, reason, material: mat, specs: [part, reason, mat].filter(Boolean).join(' '), burden: isKashitsu(r, f) ? '入居者' : '家主' })); };
       if (NUM(r.wall)) cross('w', 335, NUM(r.wall), '全', wallPart(r), '無地量産クロス');
       facesOn(r).forEach((f) => { const q = NUM((r.fq || {})[f]); if (q) cross('w:' + f, 335, q, f, '壁' + f + '面', '無地量産クロス'); });
       if (NUM(r.ceil)) { const ck = ceilKind(r); cross('c', CEIL_NO[ck], NUM(r.ceil), '天', '天井全面', ck === 'ジプトン塗装' ? '' : '無地量産クロス'); }   // ジプトン塗装(370)は塗るだけなので、材料の字は付けない
@@ -312,6 +335,6 @@
   const TEIAN_CATS = new Set(['照明交換提案', '水回り設備交換提案', '化粧台交換提案', '電気工事提案', 'フローリング工事', '便座交換提案', 'シート施工提案', '浴室シート施工提案', 'エアコン交換提案', 'スイッチ・コンセント交換提案']);
   const teianCount = (lines) => lines.filter((l) => TEIAN_IDS.has(String(l.key).split(':')[0]) || TEIAN_CATS.has(l.cat)).length;
 
-  const API = { FT_HARIKAE, CEIL_KINDS, CEIL_NO, ceilKind, setCeilKind, floorName, SIDE, MARU, TEIAN, SHUZEN, FREQ, OPT, ALL_GROUPS, keyOf, ROOM_HINT, TEIAN_CATS, HC_KODATE, HC_M2, HC_MEZO, hcM2Kind, isMezo, defBurden, baseMadori, hcItem, waxItem, defaultRooms, blankRoom, buildLines, waiting, totalOf, faceText, teianCount, ROOM_HINT_ALL, FACE4, facesOn, accOn, wallPart, isKashitsu, CROSS_COLOR, isColor, fieldOf, roomGet, roomSet, sumW, upM2, widthCalc, WALL_H };
+  const API = { PAINT_NO, PAINT_NAME, isPaint, faceKind, setFaceKind, applyFinish, setFinish, usesPaint, FT_HARIKAE, CEIL_KINDS, CEIL_NO, ceilKind, setCeilKind, floorName, SIDE, MARU, TEIAN, SHUZEN, FREQ, OPT, ALL_GROUPS, keyOf, ROOM_HINT, TEIAN_CATS, HC_KODATE, HC_M2, HC_MEZO, hcM2Kind, isMezo, defBurden, baseMadori, hcItem, waxItem, defaultRooms, blankRoom, buildLines, waiting, totalOf, faceText, teianCount, ROOM_HINT_ALL, FACE4, facesOn, accOn, wallPart, isKashitsu, CROSS_COLOR, isColor, fieldOf, roomGet, roomSet, sumW, upM2, widthCalc, WALL_H };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.HD = API;
 })(typeof window !== 'undefined' ? window : globalThis);
