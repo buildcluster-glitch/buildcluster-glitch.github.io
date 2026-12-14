@@ -162,9 +162,11 @@
   // クロスカラーリング(張替えずに塗る・単価表344)も面ごと(r.fc = 面→印。全・東西南北・天)。同じ部屋で「東面は張替、ほかはカラーリング」が多い。アクセントは張替だけ
   const CROSS_COLOR = 344;
   // 塗装(2026-12-14 「クロカラの他に塗装も」): 塗装仕上げの壁・天井を塗り直す。印は同じ r.fc に 2 で入れる(1 = クロスカラーリング)。アクセントは張替だけ
-  //   単価表に壁・天井の塗装(㎡)の品目がまだ無いので、名前だけの行にする。額は歯車で打つ ㎡ 単価(doc.paintWall・doc.paintCeil)。空なら「単価を確認」
-  //   単価表に品目ができたら PAINT_NO に番号を入れる(端末の単価表にその番号がある時だけ、そちらの名前と額を使う)
-  const PAINT_NO = { wall: null, ceil: null };
+  //   2026-12-14 単価表に品目を足した(453 天井塗装・454 壁塗装。額は単価表が持つ=このファイルに額は書かない)。
+  //   ・その元請けの列に額がある時: 単価表の行そのまま(番号つき・額は単価表)
+  //   ・品目はあるが、その元請けの列が空の時(個人のお客様など): 番号つきの行に、歯車で打つ ㎡ 単価(doc.paintWall・doc.paintCeil)。空なら「単価を確認」
+  //   ・端末の単価表にその番号が無い時(見本・古い単価表): 名前だけの行に、歯車で打つ ㎡ 単価
+  const PAINT_NO = { wall: 454, ceil: 453 };
   const PAINT_NAME = { wall: '壁塗装(下地調整費含む)', ceil: '天井塗装(下地調整費含む)' };
   const PAINT_CAT = '塗装工事';
   const isPaint = (r, f) => f !== 'ア' && !!(r.fc && Number(r.fc[f]) === 2);
@@ -249,8 +251,10 @@
         if (isPaint(r, f)) {   // 塗装: 単価表に品目があればその行、無ければ名前だけの行(額は歯車の ㎡ 単価。空なら「単価を確認」)
           const kind = f === '天' ? 'ceil' : 'wall'; const pn = PAINT_NO[kind]; const reason = faceReason(r, f);
           const o = { src: 'num', room: r.name, qty, part, reason, material: '', specs: [part, reason].filter(Boolean).join(' '), burden: isKashitsu(r, f) ? '入居者' : '家主' };
-          if (pn != null && by[pn]) { out.push(mk(k + suffix, pn, o)); return; }
+          const c = pn != null ? by[pn] : null;
+          if (c && c.price != null) { out.push(mk(k + suffix, pn, o)); return; }
           const p = NUM(doc[kind === 'ceil' ? 'paintCeil' : 'paintWall']);
+          if (c) { out.push(mk(k + suffix, pn, Object.assign(o, { price: p, noPrice: false, askPrice: !p }))); return; }
           out.push(mk(k + suffix, null, Object.assign(o, { name: PAINT_NAME[kind], unit: '㎡', cat: PAINT_CAT, price: p, askPrice: !p }))); return;
         }
         const col = isColor(r, f); const reason = faceReason(r, f); const mat = col ? '' : material; out.push(mk(k + suffix, col ? CROSS_COLOR : no, { src: 'num', room: r.name, qty, part, reason, material: mat, specs: [part, reason, mat].filter(Boolean).join(' '), burden: isKashitsu(r, f) ? '入居者' : '家主' })); };
