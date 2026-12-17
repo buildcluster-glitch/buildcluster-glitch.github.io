@@ -425,6 +425,7 @@ html.dockR .fstrip .fch{flex:1 1 100%;order:3}
 .pinm .pnew{display:flex;gap:6px;margin:0;padding-top:6px;border-top:1px solid var(--line)}
 .pinm .pnew input{flex:1 1 110px;min-width:0;min-height:40px}
 .fuda.hold{outline:3px solid var(--pen);outline-offset:1px;z-index:3}
+.fuda.drag{z-index:4;opacity:.93;box-shadow:0 0 0 1px rgba(15,23,42,.12),0 12px 28px rgba(15,23,42,.38)}
 .pz text.dr{opacity:.8}
 .rp .rfu{position:absolute;transform:translate(-50%,-50%);background:rgba(255,255,255,.93);border:1px solid #1a6fd6;border-radius:5px;padding:1px 5px;font-size:11px;line-height:1.25;text-align:center;color:#1d2226;white-space:nowrap}
 .rp .rfu small{display:block;font-size:10px;color:#47515a}
@@ -1515,9 +1516,10 @@ function palmPen(e, now) {   // ペンが図に触れた
     if (TOUCH && UI.planDraw && !PREF.penFinger) { UI.planDraw = false; if (planDocked()) { PREF.finger = false; savePref(); } planBarRefresh(); toast('ペンで書く時は、指は図を動かすだけにしました(「指で書く」で戻せます)'); }
   }
 }
-function palmDrop(id) {   // 触れている途中で、手のひらと分かった指: その指のした事を元に戻して、離すまで数えない
-  PALM.ids.add(id); PP.delete(id); if (pvHold && pvHold.id === id) holdStop();
-  if (pvStroke && pvStroke.id === id) { pvStroke = null; pvDrawAll(); }
+function palmDrop(id) { PALM.ids.add(id); pvForget(id); }   // 触れている途中で、手のひらと分かった指: その指のした事を元に戻して、離すまで数えない
+function pvForget(id) {   // その指・ペンのした事を、無かった事にする(書きかけの線・消した分・動かした図)
+  PP.delete(id); if (pvHold && pvHold.id === id) holdStop();
+  if (pvStroke && pvStroke.id === id) { clearTimeout(pvStroke.lt); pvStroke = null; pvDrawAll(); }
   if (pvOp && pvOp.id === id) { palmUndoOp(); pvDrawAll(); }
   if (pvPan && pvPan.id === id) { PV.tx = pvPan.tx; PV.ty = pvPan.ty; pvPan = null; pvApply(); }
   if (pvGest) { PV.s = pvGest.s; PV.tx = pvGest.tx; PV.ty = pvGest.ty; pvGest = null; pvApply(); }
@@ -1529,7 +1531,7 @@ document.addEventListener('pointerdown', (e) => { if (e.pointerType === 'pen') p
 function planMount() {
   const box = $('pvBox'); if (!box) return;
   PV.s = 1; PV.tx = 0; PV.ty = 0; PP.clear(); pvStroke = pvGest = pvPan = pvTap = pvOp = pvTap2 = null; pvBlockDraw = false;
-  PALM.ids.clear(); PALM.pen = null; PALM.sess = null; holdStop(); PM.at = null; PM.eat = null; DT.cur = null; DT.last = null;
+  PALM.ids.clear(); PALM.pen = null; PALM.sess = null; holdStop(); PM.at = null; PM.eat = null; DT.cur = null; DT.last = null; pvFd = null; pvOut = null;
   const img = $('pvImg'); if (img && img.tagName === 'IMG' && !img.complete) img.addEventListener('load', pvLayout, { once: true });
   box.addEventListener('pointerdown', pvDown); box.addEventListener('pointermove', pvMove);
   box.addEventListener('pointerup', pvUp); box.addEventListener('pointercancel', pvUp);
@@ -1635,7 +1637,39 @@ function fudaHoldStart(e, fu) {   // 置いてあるピンの上で押し続け�
   const id = e.pointerId, pen = e.pointerType === 'pen';
   pvHold = { id, x: e.clientX, y: e.clientY, mv: pen ? 5 : 8, fi: +fu.dataset.fi, tm: setTimeout(() => holdFire(id), pen ? 650 : 550) };
 }
+// 置いてあるピンを、指・ペンで引いて動かす(押しただけ・押し続けた時は、今までどおり)
+let pvFd = null, pvFdT = -1e9;   // pvFd = 引いているピン { id, i(部屋の番号), x, y(押した所), ox, oy(元の位置), on(動かし始めた), k(指・ペン・マウス) } / pvFdT = 動かし終えた時刻(その直後の「押した」は数えない)
+function fudaDragArm(e, fu) {
+  pvFd = null; const i = +fu.dataset.fi, r = R && R.doc.rooms[i], now = performance.now(); if (!r || !r.pin) return;
+  if (e.pointerType === 'touch' && PALM.seen && (now - PALM.penT < 3000 || palmIn(e, now))) return;   // ペンを使っている間の手では、動かさない
+  pvFd = { id: e.pointerId, i, x: e.clientX, y: e.clientY, ox: r.pin.x, oy: r.pin.y, on: false, k: e.pointerType };
+}
+function fudaDragMove(e) {
+  const d = pvFd, r = R && R.doc.rooms[d.i]; if (!r || !r.pin) { pvFd = null; return; }
+  if (d.k === 'touch' && palmBig(e.width, e.height, performance.now())) { fudaDragStop(true); return; }   // 触れている所が広がった = 手のひらだった
+  const dx = e.clientX - d.x, dy = e.clientY - d.y;
+  if (!d.on) {
+    if (PM.at || Math.hypot(dx, dy) < (d.k === 'mouse' ? 6 : 10)) return;   // 少しのぶれは、押しただけ
+    d.on = true; holdStop(); PENTAP.id = null; try { $('pvBox').setPointerCapture(e.pointerId); } catch (_) {}
+  }
+  e.preventDefault();
+  r.pin.x = Math.min(1000, Math.max(0, d.ox + dx / PV.s / (PV.bw || 1) * 1000)); r.pin.y = Math.min(1000, Math.max(0, d.oy + dy / PV.s / (PV.bh || 1) * 1000));
+  const el = document.querySelector(`#pvPins .fuda[data-fi="${d.i}"]`); if (el) { el.classList.add('drag'); el.style.left = r.pin.x / 10 + '%'; el.style.top = r.pin.y / 10 + '%'; }
+}
+function fudaDragStop(undo) {   // 引くのをやめる(undo = 元の所へ戻す: 手のひらだった・途中で切れた)
+  const d = pvFd; pvFd = null; if (!d || !d.on) return; const r = R && R.doc.rooms[d.i]; if (!r || !r.pin) return;
+  pvFdT = performance.now();
+  if (undo) { r.pin.x = d.ox; r.pin.y = d.oy; pvPinsDraw(); return; }
+  r.pin.x = Math.round(r.pin.x); r.pin.y = Math.round(r.pin.y); changed(); pvPinsDraw();
+}
+// ひらいたピンをしまう(打っていた欄から出る・数字のキーもしまう)
+function fudaClose() {
+  const a = document.activeElement; if (a && isRoomNum(a)) a.blur(); kpHide();
+  if (UI.fudaOn) { UI.fudaOn = null; pvPinsDraw(); }
+}
+let pvOut = null;   // ひらいたピンの外(図の上)を押した指・ペン { id, x, y, t }。動かさずにすぐ離したら、ピンをしまう(その押しは、点を残さない・ほかに何もしない)
 function fudaHoldFire(h) {
+  if (pvFd && pvFd.id === h.id) pvFd = null;   // 押し続けて一覧を出した時は、動かさない
   const box = $('pvBox'), fu = document.querySelector(`#pvPins .fuda[data-fi="${h.fi}"]`), r = R && R.doc.rooms[h.fi];
   if (!box || !fu || !r || !fudaHere(r) || UI.fudaPut) return;
   const b = box.getBoundingClientRect(), f = fu.getBoundingClientRect();
@@ -1724,12 +1758,13 @@ function dtFire() {
 const pvHead = (tool) => { const kind = tool === 'mark' ? 1 : tool === 'shape' ? PT.shape : 0; return kind * 1000 + PT.c[tool] * 100 + Math.round(Math.min(99, Math.max(5, Math.min(60, Math.max(20, 60 / PV.s)) * PW_K[PT.w[tool]]))); };
 function pvDown(e) {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
-  holdStop();
+  holdStop(); pvFdT = -1e9;   // 新しく押した分は、ピンを動かした直後でも数える
+  if (pvFd && pvFd.k === 'touch' && pvFd.id !== e.pointerId && e.pointerType !== 'mouse') fudaDragStop(true);   // 指でピンを引いている間に、ペンや2本目の指が触れた(手のひらだった・2本指で図を動かす): ピンは元へ戻す
   if (e.pointerType === 'pen') dtPen();
   else if (e.pointerType === 'touch') { const t0 = performance.now(); dtDown(e, !(e.target.closest && e.target.closest('.pinm,.fuda')) && PM.eat !== e && !UI.fudaPut && !palmDown(t0) && !palmBig(e.width, e.height, t0)); }   // 2回つづけて押したか を数える(手のひらと見た指も、小さく短い押しなら数える)
   if (e.target.closest && e.target.closest('.pinm')) return;   // 長押しの一覧は押すだけ(線を書かない・図を動かさない)
   { const fu = e.target.closest && e.target.closest('.fuda');   // 札も押すだけ。押し続けたら、その札の一覧(消す・名前を替える)
-    if (fu) { if (PM.eat === e) { PM.eat = null; PM.skip = true; } else fudaHoldStart(e, fu); return; } }
+    if (fu) { if (PM.eat === e) { PM.eat = null; PM.skip = true; } else { fudaHoldStart(e, fu); fudaDragArm(e, fu); } return; } }
   if (PM.eat === e) { PM.eat = null; e.preventDefault(); return; }   // 長押しの一覧をしまうために押した分は、何もしない
   const pen = e.pointerType === 'pen', now = performance.now();
   if (pen) palmPen(e, now);   // ペンが触れた: 先に触れていた手のひらのした事をやめる
@@ -1738,6 +1773,7 @@ function pvDown(e) {
   e.preventDefault(); try { $('pvBox').setPointerCapture(e.pointerId); } catch (_) {}
   if (e.pointerType === 'touch' && ![...PP.values()].some((p) => p.k === 'touch')) PALM.sess = { t: now, s: PV.s, tx: PV.tx, ty: PV.ty };   // 指が触れ始めた時の、図の位置と大きさ(手のひらだった時に戻す)
   PP.set(e.pointerId, { x: e.clientX, y: e.clientY, k: e.pointerType });
+  pvOut = (UI.fudaOn && !UI.fudaPut && PP.size === 1) ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: now } : null;   // ひらいたピンの外を押した(2本目の指が触れたら、数えない)
   if (!(pen || (UI.planDraw && !pvBlockDraw)) || PT.tool === 'pen' || PT.tool === 'mark') holdStart(e);   // 動かさずに押し続けたら、ピンを置く一覧(消しゴムなどで書く時は数えない)
   if (UI.fudaPut && PP.size < 2) {   // 札を置く間: 押した所に札を置く(引いたら図を動かす)。線は書かない(ペンでも)
     if (pvStroke) { pvStroke = null; pvDrawAll(); }
@@ -1808,6 +1844,8 @@ function toolTap(e) {   // 図を押しただけ(引いていない): 文字を�
 function pvMove(e) {
   if (pvHold && pvHold.id === e.pointerId && Math.hypot(e.clientX - pvHold.x, e.clientY - pvHold.y) > pvHold.mv) holdStop();   // 動いたら、長押しではない
   if (DT.cur) dtMove(e);
+  if (pvFd && pvFd.id === e.pointerId) { fudaDragMove(e); return; }   // ピンを引いている
+  if (pvOut && pvOut.id === e.pointerId && Math.hypot(e.clientX - pvOut.x, e.clientY - pvOut.y) > 10) pvOut = null;   // 動かした = 書く・図を動かす(ピンはしまわない)
   if (PALM.pen === e.pointerId) { PALM.penT = performance.now(); PALM.penY = e.clientY; }
   if (PALM.ids.has(e.pointerId)) return;
   if (!PP.has(e.pointerId)) {   // 触れていない(ペンやマウスを浮かせて動かしている): 消しゴムなら、消す範囲の丸を見せる
@@ -1841,6 +1879,11 @@ function pvMove(e) {
 }
 function pvUp(e) {
   if (pvHold && pvHold.id === e.pointerId) holdStop();
+  if (pvFd && pvFd.id === e.pointerId) fudaDragStop(e.type === 'pointercancel');
+  if (pvOut && pvOut.id === e.pointerId) {   // ひらいたピンの外を、動かさずにすぐ離した: ピンをしまう(この押しは、点を残さない・2回押しにも数えない)
+    const o = pvOut; pvOut = null;
+    if (e.type !== 'pointercancel' && UI.fudaOn && PP.has(e.pointerId) && performance.now() - o.t < 500 && Math.hypot(e.clientX - o.x, e.clientY - o.y) <= 10) { pvForget(e.pointerId); DT.cur = null; DT.last = null; fudaClose(); }
+  }
   if (PALM.pen === e.pointerId) { PALM.pen = null; PALM.penT = performance.now(); }
   const dtc = DT.cur && DT.cur.live.has(e.pointerId);   // 2回押しの数えは、この指の後始末(線を残すなど)が済んでから
   if (PALM.ids.delete(e.pointerId) || !PP.has(e.pointerId)) { if (dtc) dtUp(e); return; }
@@ -2494,6 +2537,26 @@ async function copyText() {
   const L = currentLines(); const t = `${R.bukken} ${R.room}\n${linesText(L)}\n合計(税別) ${yen(HD.totalOf(L))}${R.doc.memo ? '\nメモ: ' + R.doc.memo : ''}`;
   try { await navigator.clipboard.writeText(t); toast('コピーしました'); } catch (_) { toast('コピーできませんでした'); }
 }
+// ペンで押したボタン(図の重ねの中と、数字のキー): 手を画面に置いたままだと、ペン先で押しても「押した」(click)が届かない事がある。
+// ペン先を離した時にこちらで数えて、あとから届いた click は捨てる(2回数えない)。指とマウスは、今までどおり click で数える
+const PENTAP = { id: null, el: null, x: 0, y: 0, t: 0, done: -1e9 };
+const penTapEl = (t) => { const b = t && t.closest && t.closest('#planOv button[data-act],#kp button[data-kp]'); return b && !b.disabled ? b : null; };
+document.addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'pen' || e.button > 0) return; PENTAP.id = null;   // 手が触れただけでは、数えかけのペンをやめない
+  const b = penTapEl(e.target); if (b) { PENTAP.id = e.pointerId; PENTAP.el = b; PENTAP.x = e.clientX; PENTAP.y = e.clientY; PENTAP.t = performance.now(); }
+}, true);
+document.addEventListener('pointerup', (e) => {
+  if (PENTAP.id !== e.pointerId) return; PENTAP.id = null; const el = PENTAP.el, now = performance.now(); PENTAP.el = null;
+  if (!el || now - PENTAP.t > 600 || Math.hypot(e.clientX - PENTAP.x, e.clientY - PENTAP.y) > 10) return;   // 押し続けた・引いた時は、数えない
+  PENTAP.done = now; if (el.dataset.kp != null) kpPress(el.dataset.kp); else if (R) act(el);
+});
+document.addEventListener('pointercancel', (e) => { if (PENTAP.id === e.pointerId) PENTAP.id = null; }, true);
+document.addEventListener('click', (e) => {
+  if (!e.isTrusted || !(e.target && e.target.closest)) return; const now = performance.now();
+  const pen = now - PENTAP.done < 500 && Math.hypot(e.clientX - PENTAP.x, e.clientY - PENTAP.y) < 24;   // ペンで、もう数えた押し(同じ所に届いた click。押した先の画面が替わっていても、下に出た別のボタンを押した事にしない)
+  const drag = now - pvFdT < 400 && e.target.closest('#pvBox');   // ピンを引いて動かした直後(マウスは、離した所で「押した」が届く)
+  if (pen || drag) { e.stopPropagation(); e.preventDefault(); if (pen) PENTAP.done = -1e9; }
+}, true);
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   if (el.dataset.scope === 'list') return listAct(el);
