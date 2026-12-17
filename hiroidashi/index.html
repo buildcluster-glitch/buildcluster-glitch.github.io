@@ -355,6 +355,18 @@ html.dockR .fstrip .fch{flex:1 1 100%;order:3}
 .pbar .cd i{display:block;width:24px;height:24px;border-radius:50%;border:1.5px solid rgba(0,0,0,.25)}
 .pbar .cd.on i{box-shadow:0 0 0 2px var(--sheet),0 0 0 4.5px var(--check)}
 .ov.put .pbar{opacity:.35;pointer-events:none}
+/* 太さの一覧(太さのボタンの下に出る) */
+.pwm{position:fixed;z-index:40;display:flex;flex-direction:column;gap:2px;padding:6px;min-width:136px;background:var(--sheet);border:1.5px solid var(--ink);border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.28)}
+.pwm[hidden]{display:none}
+.pwm b{font-size:11px;font-weight:600;color:#4d5860;padding:0 6px 2px}
+.pwm button{display:flex;align-items:center;gap:10px;height:44px;padding:0 10px;border:1.5px solid transparent;border-radius:8px;background:transparent;color:var(--ink);font-size:15px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pwm button.on{border-color:var(--check);background:rgba(26,111,214,.13);color:var(--check);font-weight:700}
+.pwm svg{flex:none;width:56px;height:24px;fill:none;stroke:currentColor;stroke-linecap:round;pointer-events:none}
+.pwm i{flex:none;width:56px;text-align:center;font-style:normal;line-height:1;pointer-events:none}
+/* 図の帯やボタンの字を長押し・ペンで押した時に、「コピー・調べる」の帯が出ないように(打つ欄は別) */
+.ov{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.ov input{-webkit-user-select:text;user-select:text}
+@media (pointer:coarse){body.ed{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}body.ed input,body.ed textarea,body.ed select{-webkit-user-select:text;user-select:text}}
 .fstrip.pctx{background:var(--grey);min-height:49px}
 .fstrip.pctx .note{color:var(--ink);white-space:normal}
 .fstrip.pctx input{flex:1 1 150px;min-width:90px;max-width:320px;height:40px;font-size:16px;border:2px solid var(--check);border-radius:8px;padding:0 8px;background:var(--sheet)}
@@ -741,8 +753,14 @@ const sendLines = (lines) => lines.map((l) => { const sp = String(l.specs || '')
 function fromRow(row) { return { id: row.id, version: row.version, ankenId: row.anken_id, bukken: row.bukken, room: row.room, koji: row.koji, motouke: row.motouke, status: row.status, sentVersion: row.sent_version, sentAt: row.sent_at, sentBy: row.sent_by, updatedBy: row.updated_by, updatedAt: row.updated_at, enteredAt: row.entered_at, enteredBy: row.entered_by, enteredVersion: row.entered_version, doc: normalizeDoc(row.doc), dirty: false, seq: 0, inflight: null, conflict: null }; }
 const persistable = () => { const { info, planUrls, candidates, ankenNote, ankenInfo, netNote, provisional, colAuto, contNote, ...rest } = R; return Object.assign({}, rest, { savedAt: Date.now() }); };
 let persistT = null;
-function persistSoon() { clearTimeout(persistT); persistT = setTimeout(persistNow, 60); }   // カレンダーの枠が閉じられても消えないよう、押したらすぐ手元に残す
-const persistNow = async () => { clearTimeout(persistT); if (R && (R.dirty || R.inflight || R.version > 0)) await store.set('d:' + R.id, persistable()); };
+function persistSoon() { clearTimeout(persistT); persistT = setTimeout(persistTick, 60); }   // カレンダーの枠が閉じられても消えないよう、押したらすぐ手元に残す
+let persistHeld = 0;
+function persistTick() {   // 線を書いている最中は、手元に残すのを少し待つ(書く手が止まった時に残す。続けて書いていても4秒に1回は残す)
+  const now = performance.now();
+  if (pvStroke || now - pvInkT < 400) { if (!persistHeld) persistHeld = now; if (now - persistHeld < 4000) { clearTimeout(persistT); persistT = setTimeout(persistTick, 150); return; } }
+  persistNow();
+}
+const persistNow = async () => { clearTimeout(persistT); persistHeld = 0; if (R && (R.dirty || R.inflight || R.version > 0)) await store.set('d:' + R.id, persistable()); };
 async function localDrafts() { const keys = (await store.keys()).filter((k) => String(k).startsWith('d:')); const out = []; for (const k of keys) { const v = await store.get(k); if (v) out.push(v); } return out; }
 async function purgeOld() { const limit = Date.now() - 30 * 864e5; for (const d of await localDrafts()) if (!d.dirty && !d.inflight && (d.savedAt || 0) < limit) await store.del('d:' + d.id); }
 
@@ -1180,20 +1198,21 @@ function planCur() { const sh = planSheets(); return sh.find((m) => m.key === UI
 //   種類: 0 ペン / 1 マーカー / 2 直線 / 3 矢印 / 4 四角 / 5 丸(図形は、始まりと終わりの2点)
 //   文字 = { x, y, z, c, t }(x・y = 字の左下 / z = 字の大きさ / c = 色 / t = 文字)
 const PCOL = ['#d0261c', '#1565c0', '#1d2226', '#1e8e3e', '#f5c400'], PCOL_N = ['赤', '青', '黒', '緑', '黄'];
-const PW_K = [0.5, 1, 1.9], PW_N = ['細', '中', '太'], PZ_K = [0.7, 1, 1.45], PZ_N = ['小', '中', '大'];
+const PW_K = [0.5, 1, 1.9, 0.25], PW_N = ['細', '中', '太', '極細'], PW_ORD = [3, 0, 1, 2], PW_ICO = [1.4, 3, 5.5, 0.7], PZ_K = [0.7, 1, 1.45], PZ_N = ['小', '中', '大'];   // 太さ: 番号は 0細 1中 2太 3極細(一覧に出す順は PW_ORD)
 const SHAPE_N = { 2: '直線', 3: '矢印', 4: '四角', 5: '丸' };
 const PT_N = { sel: '切り抜き', pen: 'ペン', mark: 'マーカー', era: '消しゴム', txt: '文字', shape: '図形' };
 const TOOL_HINT = { era: 'なぞった線や文字を消します', sel: '囲むか押して選ぶ → 引っぱって動かす', txt: '文字を入れたい所を押す', shape: '引っぱって形を描く' };
 const TXT_MAX = 40, TXT_N = 80, TXT_WORDS = ['キズ', '穴', '汚れ', 'カビ', 'はがれ', '割れ', '交換', '補修', '張替'];
 // 今の道具(tool)・道具ごとの色(c)と太さ(w)・図形の種類(shape)・選んでいる物(sel)・打っている途中の文字(txt)。端末の中だけ(台帳には送らない)
-const PT = { tool: 'pen', c: { pen: 0, mark: 4, shape: 0, txt: 0 }, w: { pen: 1, mark: 1, shape: 1, txt: 1 }, shape: 5, sel: null, txt: null, ctx: null };
-const headOf = (h) => { h = Math.round(Number(h)) || 0; const k = Math.floor(h / 1000) % 10, c = Math.floor(h / 100) % 10; return { k: k > 5 ? 0 : k, c: c < PCOL.length ? c : 0, w: Math.min(99, Math.max(8, h % 100)) }; };
+const PT = { tool: 'pen', c: { pen: 0, mark: 4, shape: 0, txt: 0 }, w: { pen: 0, mark: 1, shape: 1, txt: 1 }, shape: 5, sel: null, txt: null, ctx: null, wm: false };   // ペンの初めは「細」(字を書きやすい太さ)。wm = 太さの一覧を出している
+const headOf = (h) => { h = Math.round(Number(h)) || 0; const k = Math.floor(h / 1000) % 10, c = Math.floor(h / 100) % 10; return { k: k > 5 ? 0 : k, c: c < PCOL.length ? c : 0, w: Math.min(99, Math.max(5, h % 100)) }; };
 const r1 = (v) => Math.round(v * 10) / 10;
 const planP = (key) => (R && R.doc.plan && R.doc.plan[key]) || null;
 const planMarks = (key) => { const p = planP(key); return (p && Array.isArray(p.s)) ? p.s : []; };
 const planTexts = (key) => { const p = planP(key); return (p && Array.isArray(p.t)) ? p.t : []; };
 const planCountOf = (p) => p ? ((Array.isArray(p.s) ? p.s.length : 0) + (Array.isArray(p.t) ? p.t.length : 0)) : 0;   // 線と文字の数
 const planMarkCount = () => Object.values((R && R.doc.plan) || {}).reduce((a, p) => a + planCountOf(p), 0);
+const planD = (n) => `M${n[1]} ${n[2]}${n.length > 3 ? 'L' + n.slice(3).join(' ') : 'l0.01 0'}`;   // 手で書いた線の形(n = [頭, x, y, x, y, …]・整数)
 const planPath = (pts) => {
   const n = pts.map((v) => Math.round(Number(v)) || 0); const hd = headOf(n[0]), w = hd.w / 10; let d;
   if (hd.k >= 2 && n.length >= 5) {   // 図形(始まりと終わりの2点)
@@ -1201,7 +1220,7 @@ const planPath = (pts) => {
     if (hd.k === 4) d = `M${x1} ${y1}H${x2}V${y2}H${x1}Z`;
     else if (hd.k === 5) { const rx = Math.abs(x2 - x1) / 2 || 0.5, ry = Math.abs(y2 - y1) / 2 || 0.5; d = `M${Math.min(x1, x2)} ${(y1 + y2) / 2}a${rx} ${ry} 0 1 0 ${rx * 2} 0a${rx} ${ry} 0 1 0 ${-rx * 2} 0`; }
     else { d = `M${x1} ${y1}L${x2} ${y2}`; if (hd.k === 3) { const a = Math.atan2(y2 - y1, x2 - x1), L = Math.max(14, w * 4.5); d += `M${r1(x2 - L * Math.cos(a - 0.45))} ${r1(y2 - L * Math.sin(a - 0.45))}L${x2} ${y2}L${r1(x2 - L * Math.cos(a + 0.45))} ${r1(y2 - L * Math.sin(a + 0.45))}`; } }
-  } else d = `M${n[1]} ${n[2]}${n.length > 3 ? 'L' + n.slice(3).join(' ') : 'l0.01 0'}`;
+  } else d = planD(n);
   return `<path${hd.k === 1 ? ' class="mk"' : ''} stroke-width="${hd.k === 1 ? r1(w * 4) : w}"${hd.c ? ` style="stroke:${PCOL[hd.c]}"` : ''} d="${d}"/>`;
 };
 // 文字。i = 何番目の文字か(打っている途中の文字は null)
@@ -1336,9 +1355,23 @@ function planDrawHtml() {
   const cur = PT.txt ? PT.txt.c : ct ? PT.c[ct] : -1, wi = ct ? PT.w[ct] : 1, wn = tool === 'txt' ? PZ_N : PW_N;
   const tools = ['sel', 'pen', 'mark', 'era', 'txt', 'shape'].map((k) => `<button class="tl ${tool === k ? 'on' : ''}" data-act="ptool" data-v="${k}" aria-pressed="${tool === k}" aria-label="${PT_N[k]}">${pico(k)}<span>${k === 'shape' && tool === 'shape' ? SHAPE_N[PT.shape] : PT_N[k]}</span></button>`).join('');
   const cols = PCOL.map((c, i) => `<button class="cd ${cur === i ? 'on' : ''}" data-act="pcol" data-v="${i}" aria-label="${PCOL_N[i]}" aria-pressed="${cur === i}" ${(ct || selOn) ? '' : 'disabled'}><i style="background:${c}"></i></button>`).join('');
-  const wid = `<button class="tl" data-act="pwid" ${ct ? '' : 'disabled'} aria-label="${tool === 'txt' ? '字の大きさ' : '太さ'} ${wn[wi]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16" stroke-width="${[1.4, 3, 5.5][wi]}"/></svg><span>${tool === 'txt' ? '字 ' : ''}${wn[wi]}</span></button>`;
+  const wid = `<button class="tl ${PT.wm && ct ? 'on' : ''}" data-act="pwid" ${ct ? '' : 'disabled'} aria-haspopup="true" aria-expanded="${!!(PT.wm && ct)}" aria-label="${tool === 'txt' ? '字の大きさ' : '太さ'} ${wn[wi]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16" stroke-width="${PW_ICO[wi]}"/></svg><span>${tool === 'txt' ? '字 ' : ''}${wn[wi]}</span></button>`;
   return `${tools}<span class="sep"></span>${cols}${wid}<span class="sep"></span><button class="tl" data-act="planUndo" ${planCanUndo() ? '' : 'disabled'} aria-label="戻す">${pico('undo')}<span>戻す</span></button><button class="tl" data-act="planRedo" ${planCanRedo() ? '' : 'disabled'} aria-label="やり直す">${pico('redo')}<span>やり直す</span></button>`;
 }
+// 太さ(文字は字の大きさ)の一覧。太さのボタンを押すと、その下に出る。押して選ぶ(2026-12-17 「タップで一覧からえらべるように」)
+function pwmHtml() {
+  const t = PT.tool, txt = t === 'txt', cur = PT.w[t];
+  return `<b>${txt ? '字の大きさ' : '太さ'}</b>` + (txt ? [0, 1, 2] : PW_ORD).map((i) => `<button type="button" class="${cur === i ? 'on' : ''}" data-act="pwidSet" data-v="${i}" aria-pressed="${cur === i}">${txt ? `<i style="font-size:${[13, 18, 24][i]}px">あ</i>` : `<svg viewBox="0 0 56 24" aria-hidden="true"><path d="M4 12h48" stroke-width="${[2.2, 4.5, 8.5, 1][i]}"/></svg>`}<span>${txt ? PZ_N[i] : PW_N[i]}</span></button>`).join('');
+}
+function pwmSync() {
+  const el = $('pwm'); if (!el) return; const b = document.querySelector('#pbar [data-act="pwid"]');
+  if (!PT.wm || !b || b.disabled || UI.fudaPut) { PT.wm = false; el.hidden = true; el.innerHTML = ''; if (b) { b.classList.remove('on'); b.setAttribute('aria-expanded', 'false'); } return; }
+  el.innerHTML = pwmHtml(); el.hidden = false;
+  const r = b.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;   // ボタンの下に(画面からはみ出す時は、内側へ寄せる・下に入らない時は上へ)
+  el.style.left = Math.round(Math.min(Math.max(4, r.left + r.width / 2 - w / 2), innerWidth - w - 4)) + 'px';
+  el.style.top = Math.round(r.bottom + 4 + h > innerHeight ? Math.max(4, r.top - h - 4) : r.bottom + 4) + 'px';
+}
+document.addEventListener('pointerdown', (e) => { if (PT.wm && !(e.target.closest && e.target.closest('#pwm,[data-act="pwid"]'))) { PT.wm = false; pwmSync(); } }, true);   // 一覧の外を押したら、しまう
 // 道具ごとの帯(文字を打つ欄 / 図形の種類 / 選んだ物)。中身が変わる時だけ作り直す(打っている途中の欄を作り直すと、キーボードが閉じる)
 const pctxKey = () => UI.fudaPut ? '' : PT.tool === 'txt' ? 'txt' + (PT.txt ? (PT.txt.i >= 0 ? 'e' : 'n') : '') : PT.tool === 'shape' ? 'shape' + PT.shape : PT.tool === 'sel' ? 'sel' + selCount() : '';
 function pctxHtml() {
@@ -1357,18 +1390,19 @@ function pctxSync(force) {
   if ((el.hidden ? 0 : el.offsetHeight) !== h0) pvLayout();   // 帯が出た・消えた・高さが変わったぶん、図の枠の高さが変わる
 }
 function planTabsHtml() { const sh = planSheets(), cur = planCur(); return sh.length > 1 ? sh.map((m, n) => `<button class="opt ${m.key === cur.key ? 'on' : ''}" data-act="plan" data-k="${esc(m.key)}">${esc(m.label || '図' + (n + 1))}${planCountOf(planP(m.key)) ? ' ✎' : ''}</button>`).join('') : ''; }
-function planBarRefresh() { const o = $('planOv'); if (o) { o.classList.toggle('draw', !!UI.planDraw); o.classList.toggle('put', !!UI.fudaPut); } const fs = $('pfuda'); if (fs) { fs.hidden = !UI.fudaPut; fs.innerHTML = UI.fudaPut ? fudaStripHtml() : ''; fudaStripSee(); } const t = $('ptools'); if (t) t.innerHTML = planToolsHtml(); const pb = $('pbar'); if (pb) pb.innerHTML = planDrawHtml(); pctxSync(); const b = $('ptabs'); if (b) b.innerHTML = planTabsHtml(); const h = $('phint'); if (h) h.textContent = planHint(); const z = $('dsize'); if (z) z.textContent = '大きさ ' + '小中大'[dockSize()]; }
+function planBarRefresh() { const o = $('planOv'); if (o) { o.classList.toggle('draw', !!UI.planDraw); o.classList.toggle('put', !!UI.fudaPut); } const fs = $('pfuda'); if (fs) { fs.hidden = !UI.fudaPut; fs.innerHTML = UI.fudaPut ? fudaStripHtml() : ''; fudaStripSee(); } const t = $('ptools'); if (t) t.innerHTML = planToolsHtml(); const pb = $('pbar'); if (pb) pb.innerHTML = planDrawHtml(); pctxSync(); const b = $('ptabs'); if (b) b.innerHTML = planTabsHtml(); const h = $('phint'); if (h) h.textContent = planHint(); const z = $('dsize'); if (z) z.textContent = '大きさ ' + '小中大'[dockSize()]; pwmSync(); }
+function planHistSync() { const u = document.querySelector('#pbar [data-act="planUndo"]'), r = document.querySelector('#pbar [data-act="planRedo"]'); if (u) u.disabled = !planCanUndo(); if (r) r.disabled = !planCanRedo(); }   // 戻す・やり直すの押せる・押せないだけを合わせる(線を1本書くたびに、帯をぜんぶ作り直さない)
 // 図の画面を作る(開いた時・図を切り替えた時・図のURLが届いた時)。開いている間は、ほかの描き直しでは作り直さない
 function planRender() {
   const o = $('planOv'); if (!o || !R) return;
   if (PT.txt && PT.txt.k === planCur().key && $('pvBox')) txtCommit(true);   // 打っている途中の文字は、作り直す前に図に入れる
-  PT.txt = null; PT.sel = null; pvOp = null;
+  PT.txt = null; PT.sel = null; pvOp = null; PT.wm = false;
   const cur = planCur(); UI.planKey = cur.key;
   const dock = planDocked();
   if (dock && UI.planDraw == null) UI.planDraw = PREF.finger != null ? !!PREF.finger : TOUCH;   // 貼り付けた図は、最初から指で書ける。PC(マウス)は最初はオフ(図を引っぱって動かそうとした時に、線にならないように)
   o.classList.toggle('dock', dock); o.classList.toggle('draw', !!UI.planDraw); o.classList.toggle('put', !!UI.fudaPut);
   const ck = pctxKey(); PT.ctx = ck;
-  const strip = `<div class="pbar" id="pbar">${planDrawHtml()}</div><div class="fstrip pctx" id="pctx" ${ck ? '' : 'hidden'}>${ck ? pctxHtml() : ''}</div><div class="fstrip" id="pfuda" ${UI.fudaPut ? '' : 'hidden'}>${UI.fudaPut ? fudaStripHtml() : ''}</div>`;
+  const strip = `<div class="pbar" id="pbar">${planDrawHtml()}</div><div class="fstrip pctx" id="pctx" ${ck ? '' : 'hidden'}>${ck ? pctxHtml() : ''}</div><div class="fstrip" id="pfuda" ${UI.fudaPut ? '' : 'hidden'}>${UI.fudaPut ? fudaStripHtml() : ''}</div><div class="pwm" id="pwm" hidden></div>`;
   const box = `<div class="ovbody" id="pvBox"><div class="pz" id="pz">${cur.url ? `<img id="pvImg" src="${esc(cur.url)}" alt="間取図 ${esc(cur.label)}" draggable="false">` : '<div class="blank" id="pvImg"></div>'}<svg id="pvSvg" viewBox="0 0 1000 750" preserveAspectRatio="none" aria-hidden="true"></svg><div class="pins" id="pvPins"></div></div>${dock ? `<span class="phint" id="phint">${esc(planHint())}</span>` : ''}</div>`;
   o.innerHTML = dock
     ? `<div class="dbar"><div class="ptools" id="ptools">${planToolsHtml()}</div><div class="ovtabs" id="ptabs">${planTabsHtml()}</div><div class="dctl"><button class="btn small" data-act="planSize" id="dsize">大きさ ${'小中大'[dockSize()]}</button><button class="btn small" data-act="planFull">全画面</button><button class="btn small" data-act="planOpen">たたむ</button></div></div>${strip}${box}`
@@ -1383,6 +1417,7 @@ function renderPlan() { planSync(true); const f = $('foot'); if (f) f.innerHTML 
 // 見ている位置と大きさ。bw×bh = 等倍の時の図の大きさ、cw×ch = 枠の大きさ、H = 図の高さ(幅を1000とした値)
 const PV = { s: 1, tx: 0, ty: 0, bw: 0, bh: 0, cw: 0, ch: 0, H: 750 };
 const PP = new Map();   // 今さわっている指
+let pvInkT = -1e9;   // 最後に線を書いていた時刻(書いている最中は、手元に残す処理を待たせる)
 let pvStroke = null, pvGest = null, pvPan = null, pvBlockDraw = false, pvTap = null, pvOp = null, pvTap2 = null;   // pvOp = ペン以外の道具の途中(図形・消しゴム・囲む・動かす・押す) / pvTap2 = 指で書かない時の「押しただけ」
 // ---- 手のひらを数えない(ペンを持つ手が画面に触れていても、書けるように) ----
 // ペンを使った時だけ働く(ページを開いている間)。指だけで使う時は、何も変わらない。
@@ -1390,6 +1425,8 @@ let pvStroke = null, pvGest = null, pvPan = null, pvBlockDraw = false, pvTap = n
 //  図の外: ペンで書いている間と書いた直後に、ペン先より下に触れた手は、ボタンを押した事にしない・画面を送らない。
 //  触れた所が指先よりずっと広い時(BIG 以上)も手のひらと見る(ペンを使ってから KEEP ミリ秒の間だけ)。
 const PALM = { seen: false, auto: false, pen: null, penT: -1e9, penY: 0, ids: new Set(), sess: null, tch: new Map(), AFTER: 1200, AFTER2: 600, BEFORE: 700, BIG: 100, KEEP: 60000 };
+// ペンで書いている間と、図の重ねの上では、画面の字を選ばせない(「コピー・調べる」の帯が出ないように。打つ欄は別)
+document.addEventListener('selectstart', (e) => { const t = e.target && (e.target.nodeType === 1 ? e.target : e.target.parentElement); if (!t || !t.closest || t.closest('input,textarea,select')) return; if (PALM.pen != null || performance.now() - PALM.penT < PALM.AFTER || t.closest('.ov')) e.preventDefault(); }, true);
 const palmDown = (now) => PALM.pen != null && now - PALM.penT < 30000;   // ペンが触れている(30秒 何も来なければ、離れたと見る=固まらないための守り)
 const palmBig = (w, h, now) => PALM.seen && now - PALM.penT < PALM.KEEP && Math.max(Number(w) || 0, Number(h) || 0) >= PALM.BIG;
 const palmIn = (e, now) => PALM.seen && (palmDown(now) || now - PALM.penT < PALM.AFTER || palmBig(e.width, e.height, now));
@@ -1420,6 +1457,7 @@ function palmPen(e, now) {   // ペンが図に触れた
     if (s && (now - s.t < PALM.BEFORE || (Math.abs(PV.s / s.s - 1) < 0.12 && Math.hypot(PV.tx - s.tx, PV.ty - s.ty) < 40))) { PV.s = s.s; PV.tx = s.tx; PV.ty = s.ty; pvApply(); }
     pvGest = null; pvPan = null; pvTap = null; pvTap2 = null; pvBlockDraw = false; pvDrawAll();
   }
+  try { const sl = window.getSelection && getSelection(), ae = document.activeElement; if (sl && sl.rangeCount && !sl.isCollapsed && !(ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName))) sl.removeAllRanges(); } catch (_) {}   // 画面の字が選ばれていたら外す(「コピー・調べる」の帯をしまう)
   if (!PALM.auto) {   // 初めてペンで触れた時: 「指で書く」を切る(手のひらで線が入らないように)。自分でオンに戻した人は、そのまま
     PALM.auto = true;
     if (TOUCH && UI.planDraw && !PREF.penFinger) { UI.planDraw = false; if (planDocked()) { PREF.finger = false; savePref(); } planBarRefresh(); toast('ペンで書く時は、指は図を動かすだけにしました(「指で書く」で戻せます)'); }
@@ -1471,16 +1509,23 @@ const pvPt = (e) => { const r = $('pvBox').getBoundingClientRect(); const x = (e
 function pvDrawAll() {
   const svg = $('pvSvg'); if (!svg) return;
   const key = planCur().key, d = (PT.txt && PT.txt.k === key) ? PT.txt : null, u = pvUnit(), dash = `stroke-width="${r1(1.5 * u)}" stroke-dasharray="${r1(6 * u)} ${r1(4 * u)}"`;
-  let h = planMarks(key).map((s) => planPath(s)).join('') + planTexts(key).map((t, i) => (d && d.i === i) ? '' : planText(t, i)).join('') + (pvStroke ? planPath(pvStroke.pts) : '');
+  let h = planMarks(key).map((s) => planPath(s)).join('') + planTexts(key).map((t, i) => (d && d.i === i) ? '' : planText(t, i)).join('');
   if (pvOp && pvOp.t === 'shape') h += planPath(pvOp.pts);   // 描いている途中の図形
   if (pvOp && pvOp.t === 'lasso' && pvOp.pts.length >= 4) h += `<polygon class="lz" ${dash} points="${pvOp.pts.join(' ')}"/>`;   // 囲んでいる途中の輪
   if (d) h += `<circle class="tm" cx="${r1(d.x - 5 * u)}" cy="${r1(d.y - d.z * 0.35)}" r="${r1(3.5 * u)}"/>` + (d.t ? planText(d, null) : '');   // 打っている途中の文字(場所の印 + 打ったそばから出る字)
   svg.innerHTML = h;
   const b = PT.sel && selBox();   // 選んでいる物の枠(文字の大きさは、描いてから測る)
   if (b) { const m = 5 * u; svg.insertAdjacentHTML('beforeend', `<rect class="sb" ${dash} x="${r1(b.x0 - m)}" y="${r1(b.y0 - m)}" width="${r1(b.x1 - b.x0 + m * 2)}" height="${r1(b.y1 - b.y0 + m * 2)}"/>`); }
+  if (pvStroke) pvLive(true);
+}
+// 書いている途中の線は、その1本だけを描いて伸ばす(1回動くたびに全部の線を作り直すと、書き込みが増えるほど遅くなる。2026-12-17 「れんぞくしてもじをかくときにちょっとらぐい」)
+function pvLive(make) {
+  const svg = $('pvSvg'), st = pvStroke; if (!svg || !st) return;
+  if (make || !st.el || !st.el.isConnected) { svg.insertAdjacentHTML('beforeend', planPath(st.pts)); st.el = svg.lastElementChild; st.dn = st.pts.length; return; }
+  if (st.dn !== st.pts.length) { st.el.setAttribute('d', planD(st.pts)); st.dn = st.pts.length; }
 }
 // 今の道具で書く線の「頭」(種類・色・太さ)。太さは、拡大している時ほど細くする(画面で見た太さをそろえる)
-const pvHead = (tool) => { const kind = tool === 'mark' ? 1 : tool === 'shape' ? PT.shape : 0; return kind * 1000 + PT.c[tool] * 100 + Math.round(Math.min(99, Math.max(8, Math.min(60, Math.max(20, 60 / PV.s)) * PW_K[PT.w[tool]]))); };
+const pvHead = (tool) => { const kind = tool === 'mark' ? 1 : tool === 'shape' ? PT.shape : 0; return kind * 1000 + PT.c[tool] * 100 + Math.round(Math.min(99, Math.max(5, Math.min(60, Math.max(20, 60 / PV.s)) * PW_K[PT.w[tool]]))); };
 function pvDown(e) {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   if (e.target.closest && e.target.closest('.fuda')) return;   // 札は押すだけ(線を書かない・図を動かさない)
@@ -1492,11 +1537,12 @@ function pvDown(e) {
   if (e.pointerType === 'touch' && ![...PP.values()].some((p) => p.k === 'touch')) PALM.sess = { t: now, s: PV.s, tx: PV.tx, ty: PV.ty };   // 指が触れ始めた時の、図の位置と大きさ(手のひらだった時に戻す)
   PP.set(e.pointerId, { x: e.clientX, y: e.clientY, k: e.pointerType });
   if (UI.fudaPut && PP.size < 2) {   // 札を置く間: 押した所に札を置く(引いたら図を動かす)。線は書かない(ペンでも)
-    pvStroke = null; pvOp = null; pvTap = { id: e.pointerId, x: e.clientX, y: e.clientY }; pvPan = { id: e.pointerId, x: e.clientX, y: e.clientY, tx: PV.tx, ty: PV.ty }; return;
+    if (pvStroke) { pvStroke = null; pvDrawAll(); }
+    pvOp = null; pvTap = { id: e.pointerId, x: e.clientX, y: e.clientY }; pvPan = { id: e.pointerId, x: e.clientX, y: e.clientY, tx: PV.tx, ty: PV.ty }; return;
   }
   if (UI.fudaPut) pvTap = null;
   if (pen && !UI.fudaPut) {   // ペンはいつでも今の道具(「指で書く」がオフでも、手が先に触れていても)
-    pvGest = null; pvPan = null; pvTap2 = null; pvStroke = null; opStop();
+    pvGest = null; pvPan = null; pvTap2 = null; if (pvStroke) { pvStroke = null; pvDrawAll(); } opStop();
     toolDown(e, true); return;
   }
   if (PP.size >= 2) {   // 2本指: 書きかけの線はやめて、拡大と移動にする
@@ -1515,7 +1561,7 @@ function pvDown(e) {
 // 今の道具で、書き始める・消し始める・選び始める
 function toolDown(e, pen) {
   const tool = PT.tool, id = e.pointerId, [x, y] = pvPt(e);
-  if (tool === 'pen' || tool === 'mark') { PT.sel = null; pvStroke = { id, pen, pts: [pvHead(tool), x, y] }; pvDrawAll(); return; }
+  if (tool === 'pen' || tool === 'mark') { const all = !!(PT.sel || PT.txt); PT.sel = null; pvStroke = { id, pen, pts: [pvHead(tool), x, y] }; pvInkT = performance.now(); if (all) pvDrawAll(); else pvLive(true); return; }   // 書き始めは、その1本を足すだけ
   if (tool === 'shape') pvOp = { t: 'shape', id, pen, pts: [pvHead('shape'), x, y, x, y] };
   else if (tool === 'era') { pvOp = { t: 'era', id, pen, snap: false, x, y }; eraseAt(pvOp, x, y); }
   else if (tool === 'txt') pvOp = { t: 'tap', id, pen, cx: e.clientX, cy: e.clientY };
@@ -1568,7 +1614,7 @@ function pvMove(e) {
   if (pvStroke && pvStroke.id === e.pointerId) {
     const evs = (e.getCoalescedEvents && e.getCoalescedEvents()) || [];   // 速く動かしても線が角ばらないよう、間の動きも拾う
     for (const ev of (evs.length ? evs : [e])) { const [x, y] = pvPt(ev); const p = pvStroke.pts, n = p.length; if (Math.abs(x - p[n - 2]) + Math.abs(y - p[n - 1]) >= 3) p.push(x, y); }
-    pvDrawAll(); return;
+    pvInkT = performance.now(); pvLive(); return;
   }
   if (pvOp && pvOp.id === e.pointerId) { opMove(e); return; }
   if (pvPan && pvPan.id === e.pointerId) { PV.tx = pvPan.tx + e.clientX - pvPan.x; PV.ty = pvPan.ty + e.clientY - pvPan.y; pvApply(); }
@@ -1585,19 +1631,22 @@ function pvUp(e) {
   if (pvStroke && pvStroke.id === e.pointerId) {
     const st = pvStroke; pvStroke = null;
     if (e.type === 'pointercancel') { pvDrawAll(); return; }
-    planAdd(st.pts);
+    pvInkT = performance.now(); planAdd(st.pts, st.el);
   }
   if (pvOp && pvOp.id === e.pointerId) { const op = pvOp; pvOp = null; opEnd(op, e); }
 }
 function pvWheel(e) { e.preventDefault(); const r = $('pvBox').getBoundingClientRect(); pvZoomAt(PV.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX - r.left, e.clientY - r.top); }
-function planAdd(pts) {
+function planAdd(pts, live) {   // live = もう画面に出ている線(今書いた線)。あれば、全部を作り直さずにそのまま残す
   const key = planCur().key;
   const cur = planP(key) || { h: PV.H, s: [] }; if (!Array.isArray(cur.s)) cur.s = [];
   const used = cur.s.reduce((a, x) => a + (x.length - 1) / 2, 0);
   if (used + (pts.length - 1) / 2 > PLAN_MAX) { toast('書き込みが多すぎます。少し消してから書いてください'); pvDrawAll(); return; }
+  const full = !planCountOf(cur) || !!UI.planCut || !!PT.sel;   // 帯をぜんぶ作り直すのは、1つ目を書いた時など、帯の中身が変わる時だけ
   planSnap(); PT.sel = null;
   cur.s.push(pts); (R.doc.plan || (R.doc.plan = {}))[key] = cur; UI.planCut = null; UI.planPicked = true;
-  changed(); pvDrawAll(); planBarRefresh();
+  changed();
+  if (live && live.isConnected && !full) { const t = live.parentNode.querySelector('text'); if (t) live.parentNode.insertBefore(live, t); } else pvDrawAll();   // 線は文字の下に(作り直した時と同じ並び)
+  if (full) planBarRefresh(); else planHistSync();
 }
 // 消しゴム: なぞった所にある線・図形・文字を、まるごと消す
 function eraseAt(op, x, y) {
@@ -2018,7 +2067,7 @@ function act(el) {
       const v = d.v; if (!PT_N[v]) return;
       if (PT.txt) txtCommit(true);
       if (v !== 'sel') PT.sel = null;
-      PT.tool = v; if (!TOUCH && !UI.planDraw) UI.planDraw = true;   // PC(マウス)は、道具を選んだら書ける状態にする
+      PT.wm = false; PT.tool = v; if (!TOUCH && !UI.planDraw) UI.planDraw = true;   // PC(マウス)は、道具を選んだら書ける状態にする
       planBarRefresh(); pvDrawAll(); return;
     }
     case 'pcol': {   // 色。切り抜きで選んでいる時は、選んだ物の色を替える
@@ -2028,9 +2077,11 @@ function act(el) {
       PT.c[PT.tool] = c; if (PT.txt) PT.txt.c = c;
       planBarRefresh(); pvDrawAll(); return;
     }
-    case 'pwid': {   // 太さ(文字は字の大きさ)。押すたびに 細 → 中 → 太
-      const t = PT.tool; if (PT.w[t] == null) return; const was = PT.w[t];
-      PT.w[t] = (was + 1) % 3; if (PT.txt && t === 'txt') PT.txt.z = Math.round(Math.min(120, Math.max(8, PT.txt.z * PZ_K[PT.w[t]] / PZ_K[was])));
+    case 'pwid': if (PT.w[PT.tool] == null) return; PT.wm = !PT.wm; planBarRefresh(); return;   // 太さ(文字は字の大きさ)の一覧を出す・しまう
+    case 'pwidSet': {   // 一覧から選ぶ
+      const t = PT.tool, v = +d.v, n = t === 'txt' ? PZ_K.length : PW_K.length; PT.wm = false;
+      if (PT.w[t] == null || !(v >= 0 && v < n)) { planBarRefresh(); return; }
+      const was = PT.w[t]; PT.w[t] = v; if (PT.txt && t === 'txt') PT.txt.z = Math.round(Math.min(120, Math.max(8, PT.txt.z * PZ_K[v] / PZ_K[was])));
       planBarRefresh(); pvDrawAll(); return;
     }
     case 'pshape': PT.shape = SHAPE_N[+d.v] ? +d.v : 5; planBarRefresh(); return;
@@ -2252,7 +2303,7 @@ document.addEventListener('focusout', (e) => {
   const t = e.target; if (isRoomNum(t)) lastNum = { i: +t.dataset.room, id: t.id, t: Date.now() };
   setTimeout(() => { const a = document.activeElement; if (!isTyping(a) || kpFor(a)) document.body.classList.remove('kb'); if (!isRoomNum(a)) { setStepLabels(null); markCol(null); } if (!kpFor(a)) kpHide(); }, 250);
 });
-document.addEventListener('mousedown', (e) => { if (e.target.closest && e.target.closest('.next,.plus,#kp,.fuda,.pbar,.pctx button')) e.preventDefault(); });   // 「次へ」や数字ボタンを押しても、欄から出ない(キーボードを閉じない)
+document.addEventListener('mousedown', (e) => { if (e.target.closest && e.target.closest('.next,.plus,#kp,.fuda,.pbar,.pctx button,#pwm')) e.preventDefault(); });   // 「次へ」や数字ボタンを押しても、欄から出ない(キーボードを閉じない)
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && isRoomNum(e.target) && R) { e.preventDefault(); act({ dataset: { act: 'step', i: e.target.dataset.room } }); } });
 document.addEventListener('keydown', (e) => { if (R && PT.sel && (e.key === 'Delete' || e.key === 'Backspace') && !isTyping(document.activeElement) && $('pvBox') && !$('planOv').hidden) { e.preventDefault(); selDelete(); } });   // PC: 切り抜きで選んだ物を Delete で消す
 window.addEventListener('scroll', () => { if (R && !bandRaf) bandRaf = requestAnimationFrame(markBand); }, { passive: true });
