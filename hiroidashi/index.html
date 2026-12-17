@@ -317,7 +317,7 @@ html.dockR .dbar{flex-wrap:wrap}
 html.dockR .dbar .ovtabs{flex:1 1 100%;order:3}
 .phint{position:absolute;left:8px;bottom:6px;font-size:11px;color:#4d5860;background:rgba(255,255,255,.82);padding:1px 6px;border-radius:4px;pointer-events:none}
 .pins{position:absolute;inset:0;pointer-events:none}
-.fuda{position:absolute;transform:translate(-50%,-50%) scale(calc(1 / var(--pvs,1)));pointer-events:auto;display:flex;flex-direction:column;align-items:stretch;background:rgba(255,255,255,.95);border:1.5px solid #1a6fd6;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.3);color:#1d2226;font-size:12px;line-height:1.15;touch-action:manipulation;overflow:hidden}
+.fuda{position:absolute;transform:translate(calc(-50% + var(--fdx,0px)),calc(-50% + var(--fdy,0px))) scale(calc(1 / var(--pvs,1)));pointer-events:auto;display:flex;flex-direction:column;align-items:stretch;background:rgba(255,255,255,.95);border:1.5px solid #1a6fd6;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.3);color:#1d2226;font-size:12px;line-height:1.15;touch-action:manipulation;overflow:hidden}
 .fuda button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .fuda button:focus-visible{outline:2px solid #1a6fd6;outline-offset:-2px}
 .fuda .fn{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:54px;min-height:40px;padding:3px 7px;text-align:center}
@@ -334,6 +334,36 @@ html.dockR .dbar .ovtabs{flex:1 1 100%;order:3}
 .fuda .fv button b.z{color:#a9b2b9;font-weight:400}
 .fuda .fv button.cur{background:#e4f0ff;box-shadow:inset 0 0 0 2px #1a6fd6}
 .fuda.sel{border-color:#c7281e;box-shadow:0 0 0 3px rgba(199,40,30,.28)}
+/* ひらいたピン = 図面の部屋(北が上・西が左・東が右・南が下)。マス目にしない・色と線を少なく(2026-12-17 「UIが電卓みたいでださいなあ」「もうちょっとスマートなデザインにできないかなあ？」)。
+   白い札に、細い線の部屋。線 = 壁(薄い灰 = まだ無い・黒 = 貼替・緑 = クロカラ・黄 = 塗装)。今打っている所だけ青(その欄がかかる壁の線も、青くにじませる)。下の丸い札で工事を選ぶ(選んだ札は、壁の線と同じ色) */
+.fuda.on{border:0;border-radius:16px;background:#fff;box-shadow:0 0 0 1px rgba(15,23,42,.09),0 10px 30px rgba(15,23,42,.28);overflow:visible;font-family:var(--font)}
+.fuda.on .fn{flex-direction:row;align-items:baseline;justify-content:space-between;gap:10px;min-height:0;padding:11px 14px 0;background:none;color:#111827}
+.fuda.on .fn b{font-size:13px;font-weight:700;letter-spacing:.02em}
+.fuda .fn em{font-style:normal;font-size:11px;color:#8a929b;white-space:nowrap}
+.fuda .fx{position:relative;display:flex;justify-content:center;box-sizing:border-box;min-width:206px;padding:32px}
+.fuda .fx .fv{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:none}
+.fuda .fx .fv button{background:none;min-width:58px;min-height:46px;padding:4px 2px;border-radius:10px;font-size:10px;font-weight:500;color:#6b7280;line-height:1.2}
+.fuda .fx .fv button b{font-size:18px;font-weight:600;color:#111827;font-variant-numeric:tabular-nums;line-height:1.15}
+.fuda .fx .fv button b.z{font-weight:400;color:#c5cbd1}
+.fuda .fx .fv button.cur{background:#eaf2ff;box-shadow:none;color:#0a5fdc}
+.fuda .kd{display:inline-block;width:6px;height:6px;margin-left:3px;border-radius:50%;vertical-align:1px}
+.fuda .fd{position:absolute;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;color:#6b7280;line-height:1.1}
+.fuda .fd-n{left:22px;right:22px;top:2px;height:28px}.fuda .fd-s{left:22px;right:22px;bottom:2px;height:28px}
+.fuda .fd-w{top:22px;bottom:22px;left:2px;width:28px}.fuda .fd-e{top:22px;bottom:22px;right:2px;width:28px}
+.fuda .fd .ln{position:absolute;border-radius:2px;background:#d7dce1}
+.fuda .fd-n .ln,.fuda .fd-s .ln{left:0;right:0;top:50%;height:3px;margin-top:-1.5px}
+.fuda .fd-w .ln,.fuda .fd-e .ln{top:0;bottom:0;left:50%;width:3px;margin-left:-1.5px}
+.fuda .fd.hl .ln{box-shadow:0 0 0 3px rgba(10,108,255,.2)}
+.fuda .fd .lb{position:relative;display:inline-flex;align-items:baseline;gap:3px;padding:2px 6px;border-radius:9px;background:#fff;white-space:nowrap}
+.fuda .fd-w .lb,.fuda .fd-e .lb{flex-direction:column;align-items:center;gap:1px;padding:4px 3px}
+.fuda .fd .lb b{font-size:13px;font-weight:600;color:#111827;font-variant-numeric:tabular-nums}
+.fuda .fd .lb b.z{font-weight:400;color:#c5cbd1}
+.fuda .fd.off{font-weight:500;color:#a4acb4}
+.fuda .fd.cur .lb{background:#0a6cff;color:#fff}.fuda .fd.cur .lb b{color:#fff}
+.fuda .fk{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px;max-width:222px;margin:1px auto 0;padding:0 8px 12px}
+.fuda .fk button{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 9px;border-radius:16px;background:#f1f3f5;font-size:12px;font-weight:500;color:#374151;white-space:nowrap}
+.fuda .fk button.on{background:var(--kc,#1f2937);color:var(--kt,#fff);font-weight:700}
+.fuda .fk button.x{padding:0 4px;background:none;font-size:11px;color:#9aa3ab}
 .ov.put .ovbody{cursor:copy}
 .fstrip{flex:none;display:flex;flex-wrap:nowrap;gap:6px;align-items:center;padding:4px 8px;border-bottom:1px solid var(--line);background:var(--warnbg);min-width:0}
 .fstrip[hidden]{display:none}
@@ -1326,7 +1356,7 @@ const dockFold = () => UI.dockShow ? false : (!!PREF.fold || !planHas());   // �
 const planDocked = () => !!dockSide() && !UI.planShown && !dockFold();
 const tmapShow = () => !!dockSide() && dockFold() && planHas();   // たたんだ図がある時だけ、上のタブの帯に「間取図を出す」を出す
 const planSig = () => { const c = planCur(); return (R ? R.id : '') + '|' + planSheets().map((m) => m.key).join(',') + '|' + c.key + '|' + (c.url ? 1 : 0); };
-const planHint = () => (R && R.info && Array.isArray(R.info.images) && R.info.images.length && !planImgs().length) ? '間取図を読み込んでいます…' : (TOOL_HINT[PT.tool] && UI.planDraw) ? TOOL_HINT[PT.tool] + (TOUCH ? ' ・ 2本指で拡大と移動' : ' ・ ホイールで拡大') : !TOUCH ? (UI.planDraw ? 'ドラッグで書く ・ ホイールで拡大' : '「書く」を押すと書き込めます ・ ホイールで拡大') : UI.planDraw ? '指1本で書く ・ 2本で拡大と移動 ・ 長押しでピン' : TOOL_HINT[PT.tool] ? `指1本で動かす ・ 2本で拡大(ペンで「${PT_N[PT.tool]}」が使えます)` : '指1本で動かす ・ 2本で拡大 ・ 長押しでピン(ペンはいつでも書けます)';
+const planHint = () => (R && R.info && Array.isArray(R.info.images) && R.info.images.length && !planImgs().length) ? '間取図を読み込んでいます…' : (TOOL_HINT[PT.tool] && UI.planDraw) ? TOOL_HINT[PT.tool] + (TOUCH ? ' ・ 2本指で拡大と移動' : ' ・ ホイールで拡大') : !TOUCH ? (UI.planDraw ? 'ドラッグで書く ・ ホイールで拡大' : '「書く」を押すと書き込めます ・ ホイールで拡大') : UI.planDraw ? '指1本で書く ・ 2本で拡大と移動 ・ 長押しでピン' : TOOL_HINT[PT.tool] ? `指1本で動かす ・ 2本で拡大(ペンで「${PT_N[PT.tool]}」が使えます)` : '指1本で動かす ・ 2本で拡大 ・ 長押しでピン ・ 2回押すと1つ戻す(ペンはいつでも書けます)';
 let dockBase = null;
 function dockApply() {
   const de = document.documentElement, side = (dockSide() && !dockFold()) ? dockSide() : '';
@@ -1499,7 +1529,7 @@ document.addEventListener('pointerdown', (e) => { if (e.pointerType === 'pen') p
 function planMount() {
   const box = $('pvBox'); if (!box) return;
   PV.s = 1; PV.tx = 0; PV.ty = 0; PP.clear(); pvStroke = pvGest = pvPan = pvTap = pvOp = pvTap2 = null; pvBlockDraw = false;
-  PALM.ids.clear(); PALM.pen = null; PALM.sess = null; holdStop(); PM.at = null; PM.eat = null;
+  PALM.ids.clear(); PALM.pen = null; PALM.sess = null; holdStop(); PM.at = null; PM.eat = null; DT.cur = null; DT.last = null;
   const img = $('pvImg'); if (img && img.tagName === 'IMG' && !img.complete) img.addEventListener('load', pvLayout, { once: true });
   box.addEventListener('pointerdown', pvDown); box.addEventListener('pointermove', pvMove);
   box.addEventListener('pointerup', pvUp); box.addEventListener('pointercancel', pvUp);
@@ -1527,6 +1557,7 @@ function pvApply() {
   PV.tx = w <= PV.cw ? (PV.cw - w) / 2 : Math.min(0, Math.max(PV.cw - w, PV.tx));
   PV.ty = h <= PV.ch ? (PV.ch - h) / 2 : Math.min(0, Math.max(PV.ch - h, PV.ty));
   const pz = $('pz'); if (pz) { pz.style.transform = `translate(${PV.tx}px,${PV.ty}px) scale(${PV.s})`; pz.style.setProperty('--pvs', PV.s); }   // --pvs = 札を、拡大しても同じ大きさで出すための数
+  if (UI.fudaOn) fudaFit();
 }
 function pvZoomAt(s, cx, cy) { s = Math.min(5, Math.max(1, s)); const px = (cx - PV.tx) / PV.s, py = (cy - PV.ty) / PV.s; PV.s = s; PV.tx = cx - px * s; PV.ty = cy - py * s; pvApply(); }
 const pvPt = (e, r) => { r = r || $('pvBox').getBoundingClientRect(); const x = (e.clientX - r.left - PV.tx) / PV.s, y = (e.clientY - r.top - PV.ty) / PV.s; return [Math.round(Math.min(Math.max(x / PV.bw, 0), 1) * 1000), Math.round(Math.min(Math.max(y / PV.bh, 0), 1) * PV.H)]; };
@@ -1648,11 +1679,54 @@ const box0 = () => { const b = $('pvBox'); return b ? { w: b.clientWidth, h: b.c
 document.addEventListener('pointerdown', (e) => { PM.skip = false; PM.lock = null; if (PM.at && !(e.target.closest && e.target.closest('#pinm'))) { PM.at = null; PM.eat = e; pinmSync(); } }, true);   // 一覧の外を押したら、しまう(その1回は、線を書かない)
 for (const ty of ['pointerup', 'pointercancel']) document.addEventListener(ty, (e) => { if (pvHold && pvHold.id === e.pointerId) holdStop(); if (PM.lock === e.pointerId) { PM.lock = null; PM.lockT = performance.now(); } }, true);   // 図の外で離した時も、長押しを待つのをやめる
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target && e.target.id === 'pinNew' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); act({ dataset: { act: 'pinNew' } }); } });   // 新しい名前の欄で Enter = 足す
+// ---- 線を書いて、離さずに止めていると直線になる(2026-12-17 「ずっと線を押していると直線になるとか」) ----
+// ペン・マーカーで線を引いて、そのまま LN.MS ミリ秒 動かさない → 書き始めと今の所を結ぶ直線にする。そのまま動かすと、終わりの所が付いてくる。
+// 字を書いている時に化けないよう、まっすぐに近い線だけ(曲がりが大きい線・行って戻る線は、そのまま)。書き始めから動かしていない時は、長押しのピンの方。
+const LN = { MS: 550, MIN: 24, PEN: 4, FIN: 7 };   // MIN = 直線にする一番短い長さ(画面の px) / PEN・FIN = 止まっていると見る幅(ペン・指)
+function lineArm(st, e) { clearTimeout(st.lt); st.lx = e.clientX; st.ly = e.clientY; st.lt = setTimeout(() => lineSnap(st), LN.MS); }
+function lineSnap(st) {
+  if (pvStroke !== st || st.line || st.ex == null) return;
+  const p = st.pts, x0 = p[1], y0 = p[2], x1 = st.ex, y1 = st.ey, c = Math.hypot(x1 - x0, y1 - y0);
+  if (c < LN.MIN * pvUnit()) return;
+  let len = 0, dev = 0, px = x0, py = y0;   // len = なぞった長さ / dev = 書き始めと今を結ぶ線から、一番はなれた所
+  for (let i = 3; i + 1 < p.length; i += 2) { len += Math.hypot(p[i] - px, p[i + 1] - py); px = p[i]; py = p[i + 1]; const d = segDist(px, py, x0, y0, x1, y1); if (d > dev) dev = d; }
+  len += Math.hypot(x1 - px, y1 - py);
+  if (len > c * 1.5 || dev > c * 0.2) return;   // まっすぐに近い線だけ
+  st.line = true; st.pts = [p[0], x0, y0, x1, y1]; st.tail = null; st.dn = -1; pvInkT = performance.now(); pvLive();
+}
+// ---- 指で2回つづけて押す(ダブルタップ) → 1つ戻す(2026-12-17 「ダブルタップするといっこ戻るとか」) ----
+// 指1本: 指で書かない時だけ(書く時は、点を2つ打つ事と見分けられない。文字・切り抜きの道具の時も、押す事に意味があるので数えない)。指2本: いつでも。
+// ペンで2回押しても戻さない(濁点などを書く)。ペンが触れている間の指・広く触れた手・ピンや一覧の上は数えない。戻した時は知らせを出す(間違って戻っても気づけるように)。
+const DT = { cur: null, last: null, MS: 300, GAP: 350, MV: 12, FAR: 60 };   // MS = 1回の押しの長さの上限 / GAP = 1回目を離してから2回目を押すまで / MV = 動いてよい幅 / FAR = 1回目と2回目のはなれ
+const dtHist = () => { if (!R) return ''; phOk(); return PH.undo.length + '/' + PH.redo.length; };
+function dtDown(e, ok) {
+  const now = performance.now();
+  if (!DT.cur) DT.cur = { t0: now, cnt: 0, live: new Map(), bad: false, x: e.clientX, y: e.clientY, one: !!UI.planDraw || PT.tool === 'txt' || PT.tool === 'sel', h: dtHist() };
+  const c = DT.cur; c.cnt++; c.live.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (!ok || c.cnt > 2) c.bad = true;
+}
+function dtMove(e) { const c = DT.cur, p = c && c.live.get(e.pointerId); if (p && (Math.hypot(e.clientX - p.x, e.clientY - p.y) > DT.MV || palmBig(e.width, e.height, performance.now()))) c.bad = true; }
+function dtUp(e) {
+  const c = DT.cur; if (!c || !c.live.delete(e.pointerId)) return;
+  if (e.type === 'pointercancel') c.bad = true;
+  if (c.live.size) return;
+  DT.cur = null; const now = performance.now(), l = DT.last; DT.last = null;
+  if (c.bad || now - c.t0 > DT.MS || (c.cnt === 1 && c.one) || c.h !== dtHist()) return;   // 押しただけ ではなかった(動かした・長かった・その指で何かを書いた/消した)
+  if (l && l.n === c.cnt && c.t0 - l.t <= DT.GAP && Math.hypot(c.x - l.x, c.y - l.y) <= DT.FAR) { dtFire(); return; }
+  DT.last = { t: now, n: c.cnt, x: c.x, y: c.y };
+}
+function dtPen() { DT.last = null; if (DT.cur) DT.cur.bad = true; }   // ペンが触れたら、数え直し
+function dtFire() {
+  if (!R || !$('pvBox') || UI.fudaPut || PT.txt || PM.at || !planCanUndo()) return;
+  act({ dataset: { act: 'planUndo' } }); toast('1つ戻しました(指で2回タップ)。「やり直す」で元に戻せます');
+}
 // 今の道具で書く線の「頭」(種類・色・太さ)。太さは、拡大している時ほど細くする(画面で見た太さをそろえる)
 const pvHead = (tool) => { const kind = tool === 'mark' ? 1 : tool === 'shape' ? PT.shape : 0; return kind * 1000 + PT.c[tool] * 100 + Math.round(Math.min(99, Math.max(5, Math.min(60, Math.max(20, 60 / PV.s)) * PW_K[PT.w[tool]]))); };
 function pvDown(e) {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   holdStop();
+  if (e.pointerType === 'pen') dtPen();
+  else if (e.pointerType === 'touch') { const t0 = performance.now(); dtDown(e, !(e.target.closest && e.target.closest('.pinm,.fuda')) && PM.eat !== e && !UI.fudaPut && !palmDown(t0) && !palmBig(e.width, e.height, t0)); }   // 2回つづけて押したか を数える(手のひらと見た指も、小さく短い押しなら数える)
   if (e.target.closest && e.target.closest('.pinm')) return;   // 長押しの一覧は押すだけ(線を書かない・図を動かさない)
   { const fu = e.target.closest && e.target.closest('.fuda');   // 札も押すだけ。押し続けたら、その札の一覧(消す・名前を替える)
     if (fu) { if (PM.eat === e) { PM.eat = null; PM.skip = true; } else fudaHoldStart(e, fu); return; } }
@@ -1690,7 +1764,7 @@ function pvDown(e) {
 // 今の道具で、書き始める・消し始める・選び始める
 function toolDown(e, pen) {
   const tool = PT.tool, id = e.pointerId, [x, y] = pvPt(e);
-  if (tool === 'pen' || tool === 'mark') { const all = !!(PT.sel || PT.txt); PT.sel = null; pvStroke = { id, pen, pts: [pvHead(tool), x, y], cv: tool === 'pen', r: $('pvBox').getBoundingClientRect() }; pvInkT = performance.now(); if (INKDBG) inkDbgStart(pvStroke); if (all) pvDrawAll(); else pvLive(true); return; }   // 書き始めは、その1本を足すだけ(r = 図の枠の位置。書いている間は測り直さない)
+  if (tool === 'pen' || tool === 'mark') { const all = !!(PT.sel || PT.txt); PT.sel = null; pvStroke = { id, pen, pts: [pvHead(tool), x, y], cv: tool === 'pen', r: $('pvBox').getBoundingClientRect(), lx: e.clientX, ly: e.clientY }; pvInkT = performance.now(); if (INKDBG) inkDbgStart(pvStroke); if (all) pvDrawAll(); else pvLive(true); return; }   // 書き始めは、その1本を足すだけ(r = 図の枠の位置。書いている間は測り直さない)
   if (tool === 'shape') pvOp = { t: 'shape', id, pen, pts: [pvHead('shape'), x, y, x, y] };
   else if (tool === 'era') { pvOp = { t: 'era', id, pen, snap: false, x, y }; eraseAt(pvOp, x, y); eraRing(e.clientX, e.clientY); }
   else if (tool === 'txt') pvOp = { t: 'tap', id, pen, cx: e.clientX, cy: e.clientY };
@@ -1733,6 +1807,7 @@ function toolTap(e) {   // 図を押しただけ(引いていない): 文字を�
 }
 function pvMove(e) {
   if (pvHold && pvHold.id === e.pointerId && Math.hypot(e.clientX - pvHold.x, e.clientY - pvHold.y) > pvHold.mv) holdStop();   // 動いたら、長押しではない
+  if (DT.cur) dtMove(e);
   if (PALM.pen === e.pointerId) { PALM.penT = performance.now(); PALM.penY = e.clientY; }
   if (PALM.ids.has(e.pointerId)) return;
   if (!PP.has(e.pointerId)) {   // 触れていない(ペンやマウスを浮かせて動かしている): 消しゴムなら、消す範囲の丸を見せる
@@ -1749,6 +1824,9 @@ function pvMove(e) {
   }
   if (pvStroke && pvStroke.id === e.pointerId) {
     const st = pvStroke, t0 = INKDBG ? performance.now() : 0, evs = (e.getCoalescedEvents && e.getCoalescedEvents()) || [];   // 速く動かしても線が角ばらないよう、間の動きも拾う
+    { const q = pvPt(e, st.r); st.ex = q[0]; st.ey = q[1]; }
+    if (Math.hypot(e.clientX - st.lx, e.clientY - st.ly) > (st.pen ? LN.PEN : LN.FIN)) lineArm(st, e);   // 動いた: 止まるのを待ち直す
+    if (st.line) { st.pts[3] = st.ex; st.pts[4] = st.ey; st.dn = -1; pvInkT = performance.now(); pvLive(); return; }   // 直線にした後は、終わりの所だけが付いてくる
     for (const ev of (evs.length ? evs : [e])) { const [x, y] = pvPt(ev, st.r); const p = st.pts, n = p.length; if (Math.abs(x - p[n - 2]) + Math.abs(y - p[n - 1]) >= 3) p.push(x, y); }
     let pn = 0;
     if (st.cv) {   // ペン先まで線を届かせる: 今のペン先と、端末が出す少し先の予想(出す端末だけ)までを足して描く。残すのは、通った所だけ
@@ -1764,7 +1842,8 @@ function pvMove(e) {
 function pvUp(e) {
   if (pvHold && pvHold.id === e.pointerId) holdStop();
   if (PALM.pen === e.pointerId) { PALM.pen = null; PALM.penT = performance.now(); }
-  if (PALM.ids.delete(e.pointerId) || !PP.has(e.pointerId)) return;
+  const dtc = DT.cur && DT.cur.live.has(e.pointerId);   // 2回押しの数えは、この指の後始末(線を残すなど)が済んでから
+  if (PALM.ids.delete(e.pointerId) || !PP.has(e.pointerId)) { if (dtc) dtUp(e); return; }
   PP.delete(e.pointerId);
   if (pvGest && PP.size < 2) pvGest = null;
   if (PP.size === 0) pvBlockDraw = false;
@@ -1772,13 +1851,15 @@ function pvUp(e) {
   if (pvTap2 && pvTap2.id === e.pointerId) { const t = pvTap2; pvTap2 = null; if (e.type !== 'pointercancel' && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 10) toolTap(e); }
   if (pvPan && pvPan.id === e.pointerId) pvPan = null;
   if (pvStroke && pvStroke.id === e.pointerId) {
-    const st = pvStroke; pvStroke = null;
-    if (e.type === 'pointercancel') { pvDrawAll(); return; }
-    { const [x, y] = pvPt(e, st.r), p = st.pts, n = p.length; if (n > 3 && (x !== p[n - 2] || y !== p[n - 1]) && Math.abs(x - p[n - 2]) + Math.abs(y - p[n - 1]) < 40) p.push(x, y); }   // ペンを離した所まで線を残す(動きが小さくて拾っていなかった最後の少し)
+    const st = pvStroke; pvStroke = null; clearTimeout(st.lt);
+    if (e.type === 'pointercancel') { pvDrawAll(); if (dtc) dtUp(e); return; }
+    if (st.line) { const q = pvPt(e, st.r); if (Math.abs(q[0] - st.pts[3]) + Math.abs(q[1] - st.pts[4]) < 40) { st.pts[3] = q[0]; st.pts[4] = q[1]; } }
+    else { const [x, y] = pvPt(e, st.r), p = st.pts, n = p.length; if (n > 3 && (x !== p[n - 2] || y !== p[n - 1]) && Math.abs(x - p[n - 2]) + Math.abs(y - p[n - 1]) < 40) p.push(x, y); }   // ペンを離した所まで線を残す(動きが小さくて拾っていなかった最後の少し)
     if (st.cv) { st.tail = null; inkDraw(st); }   // 少し先の予想の分を消して、残す形だけにする
     pvInkT = performance.now(); planAdd(st.pts, st.el || st.cv); if (INKDBG) inkDbgShow(st);
   }
   if (pvOp && pvOp.id === e.pointerId) { const op = pvOp; pvOp = null; opEnd(op, e); }
+  if (dtc) dtUp(e);
 }
 function pvWheel(e) { e.preventDefault(); const r = $('pvBox').getBoundingClientRect(); pvZoomAt(PV.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX - r.left, e.clientY - r.top); }
 function planAdd(pts, live) {   // live = もう画面に出ている線(今書いた線)。あれば、全部を作り直さずにそのまま残す
@@ -1869,15 +1950,50 @@ const fudaHere = (r) => !!(r && r.pin && r.pin.k === planCur().key);
 const fudaCount = () => ((R && R.doc && R.doc.rooms) || []).filter((r) => r && r.pin).length;
 const fudaVal = (r, f) => { const v = String(HD.roomGet(r, f) == null ? '' : HD.roomGet(r, f)); return +v > 0 ? v : ''; };
 const fudaOne = (r) => !!r.floor && !needFloorQty(r);   // 床が1式の部屋(㎡を打たない)
-const fudaParts = (r) => FUDA_F.map((f) => (f === 'floorQty' && fudaOne(r)) ? '床1式' : (fudaVal(r, f) ? FUDA_L[f] + fudaVal(r, f) : '')).filter(Boolean);
+const fudaMain = (r) => FUDA_F.map((f) => (f === 'floorQty' && fudaOne(r)) ? '床1式' : (fudaVal(r, f) ? FUDA_L[f] + fudaVal(r, f) : '')).filter(Boolean);
+// ひらいたピンは、部屋をひらいた形(2026-12-17 「ぴんを間取りのかたちで拡張して東西南北面 それぞれ数字を入れられるといいのかも ピンで貼替とか塗装とかクロカラとかも指定できたり」)
+//   まわりの 北・西・東・南 = 壁の1面ずつ(押すと、その面だけ別の行になって、㎡を打てる。細かい指定の絵と同じ中身)。真ん中 = 壁・天・床・巾。下 = 今の欄の工事
+const FUDA_D = [['北', 'n'], ['西', 'w'], ['東', 'e'], ['南', 's']];
+const fudaFaces = (r) => FUDA_D.map((x) => x[0]).filter((f) => fudaVal(r, 'fq:' + f)).map((f) => f + fudaVal(r, 'fq:' + f));   // 数の入った面(たたんだピンにも出す)
+const fudaParts = (r) => fudaMain(r).concat(fudaFaces(r));
 const fudaSum = (r) => fudaParts(r).join(' ');
-const fudaSumHtml = (r) => { const a = fudaParts(r); return a.length > 2 ? esc(a.slice(0, 2).join(' ')) + '<br>' + esc(a.slice(2).join(' ')) : esc(a.join(' ')); };   // 3つ以上は2段(札の幅を広げない)
-function fudaHtml(r, i) {
-  const on = !UI.fudaPut && !!UI.fudaOn && UI.fudaOn.i === i, sel = !!UI.fudaPut && UI.fudaSel === i; const sum = fudaSum(r);
-  const cell = (f) => { const v = (f === 'floorQty' && fudaOne(r)) ? '1式' : fudaVal(r, f); const lbl = (f === 'floorQty' && r.floor) ? floorKind(r.floor) : FUDA_L[f]; return `<button type="button" class="${on && UI.fudaOn.f === f ? 'cur' : ''}" data-act="fuda" data-i="${i}" data-f="${f}" aria-label="${esc(r.name)}の${FUDA_L[f]}">${esc(lbl)}<b class="${v ? '' : 'z'}">${v ? esc(v) : '－'}</b></button>`; };
-  return `<div class="fuda${on ? ' on' : ''}${sel ? ' sel' : ''}" data-fi="${i}" style="left:${r.pin.x / 10}%;top:${r.pin.y / 10}%"><button type="button" class="fn" data-act="fuda" data-i="${i}" aria-label="${esc(r.name)}のピン。押すと数を打てます"><b>${esc(r.name)}</b><small class="${sum ? '' : 'none'}">${sum ? fudaSumHtml(r) : '押して打つ'}</small></button><div class="fv">${FUDA_F.map(cell).join('')}</div></div>`;
+const fudaSumHtml = (r) => { const a = fudaMain(r), fc = fudaFaces(r), m = a.length > 2 ? esc(a.slice(0, 2).join(' ')) + '<br>' + esc(a.slice(2).join(' ')) : esc(a.join(' ')); return m + (fc.length ? (m ? '<br>' : '') + esc(fc.join(' ')) : ''); };   // 3つ以上は2段(札の幅を広げない)。面ごとの数は、その下の段
+const fudaFaceOf = (f) => f === 'wall' ? '全' : f === 'ceil' ? '天' : /^fq:/.test(f || '') ? f.slice(3) : '';   // 欄の名前 → 面(全・天・東西南北)。床・巾木は ''
+const FUDA_KC = { '': ['#d7dce1', '#111827'], '貼替': ['#1f2937', '#fff'], 'クロス貼替': ['#1f2937', '#fff'], 'クロカラ': ['#16a34a', '#fff'], '塗装': ['#f59e0b', '#1f2937'], 'ジプトン塗装': ['#64748b', '#fff'], 'ジプトン貼替': ['#64748b', '#fff'] };   // 工事ごとの色 [壁の線・選んだ札の地, 選んだ札の字]。'' = まだ無い
+function fudaKindHtml(r, i, cur) {   // 今の欄の工事を選ぶ札(壁・壁の1面 = 貼替・クロカラ・塗装 / 天井 = ジプトンも)。選んだ札は、その工事の色。1面ずつの欄には「外す」も
+  const f = fudaFaceOf(cur); if (!f) return '';
+  const b = (k, lbl, on) => { const c = FUDA_KC[k] || FUDA_KC['貼替']; return `<button type="button" class="${on ? 'on' : ''}"${on ? ` style="--kc:${c[0]};--kt:${c[1]}"` : ''} data-act="pinKind" data-i="${i}" data-v="${f}" data-k="${esc(k)}" aria-pressed="${on}">${esc(lbl)}</button>`; };
+  if (f === '天') { const ck = HD.ceilKind(r); return `<div class="fk" role="group" aria-label="${esc(r.name)}の天井の工事">${HD.CEIL_KINDS.map((k) => b(k, k === 'クロス貼替' ? '貼替' : k, ck === k)).join('')}</div>`; }
+  const fk = HD.faceKind(r, f);
+  return `<div class="fk" role="group" aria-label="${esc(r.name)}の壁${f === '全' ? '' : ' ' + f + '面'}の工事">${['貼替', 'クロカラ', '塗装'].map((k) => b(k, k, fk === k)).join('')}${f === '全' ? '' : `<button type="button" class="x" data-act="faceOff" data-i="${i}" data-v="${f}" aria-label="${f}面を別の行にするのをやめる">外す</button>`}</div>`;
 }
-function pvPinsDraw() { const p = $('pvPins'); if (!p || !R) return; p.innerHTML = R.doc.rooms.map((r, i) => fudaHere(r) ? fudaHtml(r, i) : '').join(''); }
+function fudaHtml(r, i) {
+  const on = !UI.fudaPut && !!UI.fudaOn && UI.fudaOn.i === i, sel = !!UI.fudaPut && UI.fudaSel === i; const sum = fudaSum(r), cur = on ? UI.fudaOn.f : '';
+  const tint = (f) => HD.isPaint(r, f) ? ' pt' : HD.isColor(r, f) ? ' col' : '';
+  const kindOf = (f) => f === '天' ? HD.ceilKind(r) : HD.faceKind(r, f);
+  const dot = (f) => { const k = kindOf(f); return (k === '貼替' || k === 'クロス貼替') ? '' : `<i class="kd" style="background:${(FUDA_KC[k] || FUDA_KC['貼替'])[0]}" title="${esc(k)}"></i>`; };   // 貼替でない時だけ、工事の色の点
+  const cell = (f) => { const v = (f === 'floorQty' && fudaOne(r)) ? '1式' : fudaVal(r, f); const lbl = (f === 'floorQty' && r.floor) ? floorKind(r.floor) : FUDA_L[f]; const ff = fudaFaceOf(f), kd = on && ff && v; return `<button type="button" class="${cur === f ? 'cur' : ''}${kd ? tint(ff) : ''}" data-act="fuda" data-i="${i}" data-f="${f}" aria-label="${esc(r.name)}の${FUDA_L[f]}"><span>${esc(lbl)}${kd ? dot(ff) : ''}</span><b class="${v ? '' : 'z'}">${v ? esc(v) : '－'}</b></button>`; };
+  const fv = `<div class="fv">${FUDA_F.map(cell).join('')}</div>`;
+  let body = fv, cap = '';
+  if (on) {   // ひらいた形。壁の線の色 = その面の工事(分けていない面は、壁の欄に数がある時だけ、壁の工事の色)。今の欄がかかる壁の線は、青くにじませる
+    const split = HD.facesOn(r), wf = wallFaces(r), wv = !!fudaVal(r, 'wall'), cf = fudaFaceOf(cur);
+    const inWall = (f) => !split.includes(f) && (!wf.length || wf.includes(f));   // 壁の欄(全)がかかる面
+    const wc = (f) => FUDA_KC[split.includes(f) ? HD.faceKind(r, f) : (wv && inWall(f)) ? HD.faceKind(r, '全') : ''][0];
+    const dcell = (x) => { const f = x[0], k = 'fq:' + f, sp = split.includes(f), v = fudaVal(r, k), hl = cur === k || (cf === '全' && inWall(f)); return `<button type="button" class="fd fd-${x[1]}${cur === k ? ' cur' : ''}${hl ? ' hl' : ''}${sp ? tint(f) : ' off'}" data-act="fuda" data-i="${i}" data-f="${k}" aria-label="${esc(r.name)}の壁 ${f}面${sp ? '' : '。押すと、この面だけ別の行にして㎡を打てます'}"><span class="ln" style="background:${wc(f)}"></span><span class="lb">${f}${sp ? `<b class="${v ? '' : 'z'}">${v ? esc(v) : '－'}</b>` : ''}</span></button>`; };
+    body = `<div class="fx">${fv}${dcell(FUDA_D[0])}${dcell(FUDA_D[1])}${dcell(FUDA_D[2])}${dcell(FUDA_D[3])}</div>${fudaKindHtml(r, i, cur)}`;
+    cap = cf === '全' ? (split.length ? `壁(${split.join('・')} 以外)` : '壁') : cf === '天' ? '天井' : cf ? cf + '面' : cur === 'floorQty' ? '床' : cur === 'haba' ? '巾木' : '';
+  }
+  return `<div class="fuda${on ? ' on' : ''}${sel ? ' sel' : ''}" data-fi="${i}" style="left:${r.pin.x / 10}%;top:${r.pin.y / 10}%"><button type="button" class="fn" data-act="fuda" data-i="${i}" aria-label="${esc(r.name)}のピン。押すと数を打てます"><b>${esc(r.name)}</b><small class="${sum ? '' : 'none'}">${sum ? fudaSumHtml(r) : '押して打つ'}</small>${cap ? `<em>${esc(cap)}</em>` : ''}</button>${body}</div>`;
+}
+function fudaFit() {   // ひらいたピンが図の枠からはみ出す時は、枠の中へ寄せる(図の端の部屋でも、北・東…が押せるように)
+  const el = document.querySelector('#pvPins .fuda.on'), box = $('pvBox'); if (!el || !box) return;
+  el.style.removeProperty('--fdx'); el.style.removeProperty('--fdy');
+  const a = el.getBoundingClientRect(), b = box.getBoundingClientRect(), m = 4; let dx = 0, dy = 0;
+  if (a.left < b.left + m || a.width > b.width - m * 2) dx = b.left + m - a.left; else if (a.right > b.right - m) dx = b.right - m - a.right;
+  if (a.top < b.top + m || a.height > b.height - m * 2) dy = b.top + m - a.top; else if (a.bottom > b.bottom - m) dy = b.bottom - m - a.bottom;
+  if (dx) el.style.setProperty('--fdx', (dx / (PV.s || 1)) + 'px'); if (dy) el.style.setProperty('--fdy', (dy / (PV.s || 1)) + 'px');
+}
+function pvPinsDraw() { const p = $('pvPins'); if (!p || !R) return; p.innerHTML = R.doc.rooms.map((r, i) => fudaHere(r) ? fudaHtml(r, i) : '').join(''); if (UI.fudaOn) fudaFit(); }
 function fudaStripHtml() {
   const rs = R.doc.rooms, sel = rs[UI.fudaSel];
   return `<span class="note">${sel ? `「${esc(sel.name)}」の場所を図の上で押す` : '部屋を選んでください'}</span><div class="fch">` + rs.map((r, i) => `<button class="opt ${UI.fudaSel === i ? 'on' : ''}" data-act="fudaSel" data-i="${i}">${esc(r.name)}${r.pin ? (fudaHere(r) ? ' ✓' : ' (別の図)') : ''}</button>`).join('') + `</div><button class="btn small" data-act="fudaOff" ${sel && sel.pin ? '' : 'disabled'}>外す</button><button class="btn small" data-act="fudaPut">おわり</button>`;
@@ -1905,6 +2021,12 @@ function fudaGo(i, f) {
     r.floor = FLOOR_SEQ[(FLOOR_SEQ.indexOf(r.floor || '') + 1) % FLOOR_SEQ.length]; changed(); rerender(null);
     if (!needFloorQty(r)) { UI.fudaOn = { i, f }; pvPinsDraw(); return; }
   }
+  if (/^fq:/.test(f)) {   // 壁の1面(北・東・南・西): まだ分けていなければ、その面だけ別の行にする。欄は「細かい指定」の中なので、その部屋をひらく
+    const v = f.slice(3); let ch = false;
+    if (!HD.FACE4.includes(v)) return;
+    if (!HD.facesOn(r).includes(v)) { r.fs = [...new Set([...(r.fs || []), v])]; if (r.fk) delete r.fk[v]; if (r.fc) delete r.fc[v]; changed(); ch = true; }
+    if (ch || UI.tab !== 'rooms' || UI.openRoom !== r.name) { if (UI.tab !== 'rooms') { UI.tab = 'rooms'; UI.band = 0; } UI.openRoom = r.name; rerender(null); }
+  }
   if (UI.planShown) { UI.planShown = false; const o = $('planOv'); if (o) { if (planDocked()) planSync(); else o.hidden = true; } }   // 大きく開いている時は閉じて、行の欄へ
   if (UI.tab !== 'rooms') { UI.tab = 'rooms'; UI.band = 0; rerender(null); }
   const el = $(fid(i, f)); if (!el) return;
@@ -1912,7 +2034,7 @@ function fudaGo(i, f) {
 }
 // 打っている欄の部屋の札を、ひらいた形にする(どの部屋の・どの欄を打っているかが図の上で分かる)
 function fudaMark(t) {
-  const d = t && t.dataset; const on = (d && d.room != null && d.field) ? { i: +d.room, f: FUDA_F.includes(d.field) ? d.field : 'wall' } : null;
+  const d = t && t.dataset; const on = (d && d.room != null && d.field) ? { i: +d.room, f: (FUDA_F.includes(d.field) || /^fq:/.test(d.field)) ? d.field : 'wall' } : null;
   const a = UI.fudaOn; if ((!a && !on) || (a && on && a.i === on.i && a.f === on.f)) return;
   UI.fudaOn = on; pvPinsDraw();
 }
@@ -2122,6 +2244,12 @@ function act(el) {
       const K = HD.CEIL_KINDS; const kind = d.act === 'ceilKind' ? d.v : K[(K.indexOf(HD.ceilKind(room)) + 1) % K.length]; if (!K.includes(kind)) return;
       HD.setCeilKind(room, kind); const ck = crossKey(room, '天'), o = (doc.over || {})[ck]; if (o) { delete o.price; if (!Object.keys(o).length) delete doc.over[ck]; }
       focus = d.act === 'ceilKind' ? `[data-act="ceilKind"][data-i="${d.i}"][data-v="${cssv(kind)}"]` : `[data-act="ceilCycle"][data-i="${d.i}"]`; break; }
+    case 'pinKind': {   // ひらいたピンの下の札: 今の欄(壁・壁の1面・天井)の工事を選ぶ。行の単価を手で替えてあった時は、その控えを消す。打っている欄はそのまま(ピンをひらいたままにする)
+      const f = d.v; if (!room || !(f === '全' || f === '天' || HD.FACE4.includes(f))) return;
+      if (f === '天') { if (!HD.CEIL_KINDS.includes(d.k)) return; HD.setCeilKind(room, d.k); }
+      else { if (!['貼替', 'クロカラ', '塗装'].includes(d.k)) return; HD.setFaceKind(room, f, d.k); }
+      const ck = crossKey(room, f), o = (doc.over || {})[ck]; if (o) { delete o.price; if (!Object.keys(o).length) delete doc.over[ck]; }
+      focus = '#' + fid(+d.i, HD.fieldOf(f)); break; }
     case 'kashitsu': setKashitsu(doc, room, d.v, !HD.isKashitsu(room, d.v)); focus = `[data-act="kashitsu"][data-i="${d.i}"][data-v="${cssv(d.v)}"]`; break;   // 入居者の過失は面ごと
     case 'io': IO_ALL.forEach((f) => setKashitsu(doc, room, f, d.v === '入')); focus = `[data-act="io"][data-i="${d.i}"][data-v="${d.v}"]`; break;   // 入・オ: その部屋のクロスの行ぜんぶ
     case 'reasonCycle': {   // 原因: 押すたびに 経年変色 → クラック → カビ・汚れ → 経年変色 と替わる(行の下に札を出さない=行が増えない。天井・床のボタンと同じ)。2つ以上を選ぶ・外すのは、部屋名を押して開く細かい指定で
