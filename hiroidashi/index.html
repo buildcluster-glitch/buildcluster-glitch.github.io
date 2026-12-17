@@ -1272,7 +1272,7 @@ const planCanRedo = () => { phOk(); return PH.redo.length > 0; };
 // iPad・PC は、図を画面に貼り付けたままにする(縦は上・横は右)。スマホは狭いので、今までどおりボタンで大きく開く。
 // 貼り付けた図は、最初から指で書ける(「指で書く」をオフにすると、1本指で図を動かせる)。ペンは、オン・オフに関係なくいつでも線。
 // 保存する形(doc.plan)は変えていない。
-let PREF = {};   // この端末の好み { fold: たたんである, size: 0小 1中 2大, finger: 指で書く }。端末の中の 'ui:plan' に入れる(台帳には送らない)
+let PREF = {};   // この端末の好み { fold: たたんである, size: 0小 1中 2大, finger: 指で書く, penFinger: ペンを使っていても指で書く }。端末の中の 'ui:plan' に入れる(台帳には送らない)
 const savePref = () => { try { const p = store.set('ui:plan', PREF); if (p && p.catch) p.catch(() => {}); } catch (_) {} };
 const DOCK_H = [0.28, 0.4, 0.54], DOCK_W = [0.34, 0.42, 0.5];
 const DOCK_KEEP = 740;   // 横に貼り付けた時に、左に残す幅(iPad mini の縦と同じ=丸付けの2列が入る)
@@ -1384,9 +1384,62 @@ function renderPlan() { planSync(true); const f = $('foot'); if (f) f.innerHTML 
 const PV = { s: 1, tx: 0, ty: 0, bw: 0, bh: 0, cw: 0, ch: 0, H: 750 };
 const PP = new Map();   // 今さわっている指
 let pvStroke = null, pvGest = null, pvPan = null, pvBlockDraw = false, pvTap = null, pvOp = null, pvTap2 = null;   // pvOp = ペン以外の道具の途中(図形・消しゴム・囲む・動かす・押す) / pvTap2 = 指で書かない時の「押しただけ」
+// ---- 手のひらを数えない(ペンを持つ手が画面に触れていても、書けるように) ----
+// ペンを使った時だけ働く(ページを開いている間)。指だけで使う時は、何も変わらない。
+//  図の中: ペンが触れている間と、離して AFTER ミリ秒の間に触れた指は、離すまで数えない。先に触れていた指は、ペンが触れた時に数えなくする(その指で動いた図は元に戻す・書きかけの線はやめる)。
+//  図の外: ペンで書いている間と書いた直後に、ペン先より下に触れた手は、ボタンを押した事にしない・画面を送らない。
+//  触れた所が指先よりずっと広い時(BIG 以上)も手のひらと見る(ペンを使ってから KEEP ミリ秒の間だけ)。
+const PALM = { seen: false, auto: false, pen: null, penT: -1e9, penY: 0, ids: new Set(), sess: null, tch: new Map(), AFTER: 1200, AFTER2: 600, BEFORE: 700, BIG: 100, KEEP: 60000 };
+const palmDown = (now) => PALM.pen != null && now - PALM.penT < 30000;   // ペンが触れている(30秒 何も来なければ、離れたと見る=固まらないための守り)
+const palmBig = (w, h, now) => PALM.seen && now - PALM.penT < PALM.KEEP && Math.max(Number(w) || 0, Number(h) || 0) >= PALM.BIG;
+const palmIn = (e, now) => PALM.seen && (palmDown(now) || now - PALM.penT < PALM.AFTER || palmBig(e.width, e.height, now));
+function palmSeen() { if (PALM.seen) return; PALM.seen = true; for (const ty of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) document.addEventListener(ty, palmTouch, { capture: true, passive: false }); }   // ペンを使う端末と分かってから、図の外も見張る
+function palmTouch(e) {   // 図の外もふくめて: 手のひらと見た指は、押した事にしない・画面を送らない(ペンそのものは見ない)
+  const now = performance.now(), act = palmDown(now) || now - PALM.penT < PALM.AFTER2; let hit = false;
+  for (const t of e.changedTouches) {
+    if (t.touchType === 'stylus') continue;
+    let v = PALM.tch.get(t.identifier);
+    if (e.type === 'touchstart' || !v) { v = { palm: e.type === 'touchstart' && act && t.clientY > PALM.penY - 10, y: t.clientY }; PALM.tch.set(t.identifier, v); }
+    v.y = t.clientY;
+    if (!v.palm && palmBig(t.radiusX * 2, t.radiusY * 2, now)) v.palm = true;
+    if (v.palm) hit = true;
+    if (e.type === 'touchend' || e.type === 'touchcancel') PALM.tch.delete(t.identifier);
+  }
+  if (hit && e.cancelable) e.preventDefault();
+}
+function palmUndoOp() { const op = pvOp; pvOp = null; if (op && (op.t === 'era' || op.t === 'move') && op.snap && phGo(true)) { PH.redo.pop(); planBarRefresh(); } }   // 手のひらが消した・動かした分は、元に戻す
+function palmPen(e, now) {   // ペンが図に触れた
+  palmSeen(); PALM.pen = e.pointerId; PALM.penT = now; PALM.penY = e.clientY;
+  for (const v of PALM.tch.values()) if (v.y > e.clientY - 10) v.palm = true;   // 図の外で先に触れていた手(ペン先より下)
+  const ids = [...PP.keys()].filter((id) => PP.get(id).k === 'touch');
+  if (ids.length) {   // 図の中で先に触れていた指 = 手のひら。離すまで数えない
+    for (const id of ids) { PALM.ids.add(id); PP.delete(id); }
+    if (pvStroke && !pvStroke.pen) pvStroke = null;
+    if (pvOp && !pvOp.pen) palmUndoOp();
+    const s = PALM.sess;   // 触れてすぐ(BEFORE ミリ秒の内)か、動きが小さい時は、手のひらで動いた図を元の位置に戻す(わざと大きく動かした図は、そのまま)
+    if (s && (now - s.t < PALM.BEFORE || (Math.abs(PV.s / s.s - 1) < 0.12 && Math.hypot(PV.tx - s.tx, PV.ty - s.ty) < 40))) { PV.s = s.s; PV.tx = s.tx; PV.ty = s.ty; pvApply(); }
+    pvGest = null; pvPan = null; pvTap = null; pvTap2 = null; pvBlockDraw = false; pvDrawAll();
+  }
+  if (!PALM.auto) {   // 初めてペンで触れた時: 「指で書く」を切る(手のひらで線が入らないように)。自分でオンに戻した人は、そのまま
+    PALM.auto = true;
+    if (TOUCH && UI.planDraw && !PREF.penFinger) { UI.planDraw = false; if (planDocked()) { PREF.finger = false; savePref(); } planBarRefresh(); toast('ペンで書く時は、指は図を動かすだけにしました(「指で書く」で戻せます)'); }
+  }
+}
+function palmDrop(id) {   // 触れている途中で、手のひらと分かった指: その指のした事を元に戻して、離すまで数えない
+  PALM.ids.add(id); PP.delete(id);
+  if (pvStroke && pvStroke.id === id) { pvStroke = null; pvDrawAll(); }
+  if (pvOp && pvOp.id === id) { palmUndoOp(); pvDrawAll(); }
+  if (pvPan && pvPan.id === id) { PV.tx = pvPan.tx; PV.ty = pvPan.ty; pvPan = null; pvApply(); }
+  if (pvGest) { PV.s = pvGest.s; PV.tx = pvGest.tx; PV.ty = pvGest.ty; pvGest = null; pvApply(); }
+  if (pvTap && pvTap.id === id) pvTap = null;
+  if (pvTap2 && pvTap2.id === id) pvTap2 = null;
+  if (PP.size === 0) pvBlockDraw = false;
+}
+document.addEventListener('pointerdown', (e) => { if (e.pointerType === 'pen') palmSeen(); }, true);   // 図の外でも、ペンを使ったら見張り始める
 function planMount() {
   const box = $('pvBox'); if (!box) return;
   PV.s = 1; PV.tx = 0; PV.ty = 0; PP.clear(); pvStroke = pvGest = pvPan = pvTap = pvOp = pvTap2 = null; pvBlockDraw = false;
+  PALM.ids.clear(); PALM.pen = null; PALM.sess = null;
   const img = $('pvImg'); if (img && img.tagName === 'IMG' && !img.complete) img.addEventListener('load', pvLayout, { once: true });
   box.addEventListener('pointerdown', pvDown); box.addEventListener('pointermove', pvMove);
   box.addEventListener('pointerup', pvUp); box.addEventListener('pointercancel', pvUp);
@@ -1431,10 +1484,13 @@ const pvHead = (tool) => { const kind = tool === 'mark' ? 1 : tool === 'shape' ?
 function pvDown(e) {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   if (e.target.closest && e.target.closest('.fuda')) return;   // 札は押すだけ(線を書かない・図を動かさない)
-  const pen = e.pointerType === 'pen';
+  const pen = e.pointerType === 'pen', now = performance.now();
+  if (pen) palmPen(e, now);   // ペンが触れた: 先に触れていた手のひらのした事をやめる
+  else if (e.pointerType === 'touch' && palmIn(e, now)) { PALM.ids.add(e.pointerId); e.preventDefault(); return; }   // 手のひら: 離すまで数えない
   if (!pen && ((pvStroke && pvStroke.pen) || (pvOp && pvOp.pen))) { e.preventDefault(); return; }   // ペンで書いている間に触れた手は数えない(線が切れない)
   e.preventDefault(); try { $('pvBox').setPointerCapture(e.pointerId); } catch (_) {}
-  PP.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (e.pointerType === 'touch' && ![...PP.values()].some((p) => p.k === 'touch')) PALM.sess = { t: now, s: PV.s, tx: PV.tx, ty: PV.ty };   // 指が触れ始めた時の、図の位置と大きさ(手のひらだった時に戻す)
+  PP.set(e.pointerId, { x: e.clientX, y: e.clientY, k: e.pointerType });
   if (UI.fudaPut && PP.size < 2) {   // 札を置く間: 押した所に札を置く(引いたら図を動かす)。線は書かない(ペンでも)
     pvStroke = null; pvOp = null; pvTap = { id: e.pointerId, x: e.clientX, y: e.clientY }; pvPan = { id: e.pointerId, x: e.clientX, y: e.clientY, tx: PV.tx, ty: PV.ty }; return;
   }
@@ -1499,8 +1555,10 @@ function toolTap(e) {   // 図を押しただけ(引いていない): 文字を�
   if (PT.tool === 'sel') { const h = itemAt(x, y); PT.sel = h ? (h.t != null ? { s: [], t: [h.t] } : { s: [h.s], t: [] }) : null; planBarRefresh(); pvDrawAll(); }
 }
 function pvMove(e) {
-  if (!PP.has(e.pointerId)) return;
-  e.preventDefault(); PP.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (PALM.pen === e.pointerId) { PALM.penT = performance.now(); PALM.penY = e.clientY; }
+  if (PALM.ids.has(e.pointerId) || !PP.has(e.pointerId)) return;
+  if (e.pointerType === 'touch' && palmBig(e.width, e.height, performance.now())) { palmDrop(e.pointerId); return; }   // 触れている所が広がった = 手のひらだった
+  e.preventDefault(); { const p = PP.get(e.pointerId); p.x = e.clientX; p.y = e.clientY; }
   if (pvGest && PP.size >= 2) {
     const [a, b] = [...PP.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y) || 1, cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
     const r = $('pvBox').getBoundingClientRect(); const sc = Math.min(5, Math.max(1, pvGest.s * d / pvGest.d));
@@ -1516,7 +1574,8 @@ function pvMove(e) {
   if (pvPan && pvPan.id === e.pointerId) { PV.tx = pvPan.tx + e.clientX - pvPan.x; PV.ty = pvPan.ty + e.clientY - pvPan.y; pvApply(); }
 }
 function pvUp(e) {
-  if (!PP.has(e.pointerId)) return;
+  if (PALM.pen === e.pointerId) { PALM.pen = null; PALM.penT = performance.now(); }
+  if (PALM.ids.delete(e.pointerId) || !PP.has(e.pointerId)) return;
   PP.delete(e.pointerId);
   if (pvGest && PP.size < 2) pvGest = null;
   if (PP.size === 0) pvBlockDraw = false;
@@ -1934,7 +1993,7 @@ function act(el) {
     case 'planFull': { const o = $('planOv'); if (!o) return; UI.planShown = true; o.hidden = false; planRender(); return; }
     case 'planClose': { UI.planShown = false; const o = $('planOv'); if (o) { if (planDocked()) planSync(); else o.hidden = true; } renderDraftOnly(); return; }
     case 'planSize': PREF.size = (dockSize() + 1) % 3; savePref(); dockApply(); pvLayout(); planBarRefresh(); return;
-    case 'planDraw': UI.planDraw = !UI.planDraw; if (planDocked()) { PREF.finger = UI.planDraw; savePref(); } planBarRefresh(); return;
+    case 'planDraw': UI.planDraw = !UI.planDraw; if (planDocked()) PREF.finger = UI.planDraw; if (PALM.seen) PREF.penFinger = UI.planDraw; if (planDocked() || PALM.seen) savePref(); planBarRefresh(); return;   // penFinger = ペンを使う人が、自分で「指で書く」をオンにした(次からは勝手に切らない)
     case 'planZoom': pvZoomAt(PV.s < 1.5 ? 2 : PV.s < 2.5 ? 3 : 1, PV.cw / 2, PV.ch / 2); return;
     case 'fudaPut': {   // 札を置く・おわり
       if (PT.txt) txtCommit(true); PT.sel = null;
