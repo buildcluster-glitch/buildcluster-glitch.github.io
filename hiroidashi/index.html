@@ -364,6 +364,13 @@ html.dockR .dbar .ovtabs{flex:1 1 100%;order:3}
 .fuda .fk button{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 9px;border-radius:16px;background:#f1f3f5;font-size:12px;font-weight:500;color:#374151;white-space:nowrap}
 .fuda .fk button.on{background:var(--kc,#1f2937);color:var(--kt,#fff);font-weight:700}
 .fuda .fk button.x{padding:0 4px;background:none;font-size:11px;color:#9aa3ab}
+/* 今の欄の負担(家主・入居者)。工事の札の下に、2つ並びの切り替え。入居者の時だけ赤い字 */
+.fuda .fb{display:flex;gap:2px;margin:-5px 12px 12px;padding:2px;border-radius:10px;background:#f1f3f5}
+.fuda .fb button{flex:1 1 0;display:flex;align-items:center;justify-content:center;min-height:30px;padding:0 4px;border-radius:8px;font-size:12px;font-weight:500;color:#6b7280;white-space:nowrap;text-align:center}
+.fuda .fb button.on{background:#fff;color:#111827;font-weight:700;box-shadow:0 1px 2px rgba(15,23,42,.2)}
+.fuda .fb button.on[data-b="入居者"]{color:#dc2626}
+.fuda .bm{font-style:normal;font-size:9px;font-weight:700;color:#dc2626;margin-left:2px;letter-spacing:0}
+.fuda .fd.cur .bm{color:#fff}
 .ov.put .ovbody{cursor:copy}
 .fstrip{flex:none;display:flex;flex-wrap:nowrap;gap:6px;align-items:center;padding:4px 8px;border-bottom:1px solid var(--line);background:var(--warnbg);min-width:0}
 .fstrip[hidden]{display:none}
@@ -1993,7 +2000,10 @@ const fudaHere = (r) => !!(r && r.pin && r.pin.k === planCur().key);
 const fudaCount = () => ((R && R.doc && R.doc.rooms) || []).filter((r) => r && r.pin).length;
 const fudaVal = (r, f) => { const v = String(HD.roomGet(r, f) == null ? '' : HD.roomGet(r, f)); return +v > 0 ? v : ''; };
 const fudaOne = (r) => !!r.floor && !needFloorQty(r);   // 床が1式の部屋(㎡を打たない)
-const fudaMain = (r) => FUDA_F.map((f) => (f === 'floorQty' && fudaOne(r)) ? '床1式' : (fudaVal(r, f) ? FUDA_L[f] + fudaVal(r, f) : '')).filter(Boolean);
+// 壁の数は、全面の合計で出す(2026-12-17 「各方面のクロス数量いれると壁が増えていく(ようは全面数値) 壁でだけいれると勝手に全面になる」): 面ごとの数 + 分けていない面の分(壁の欄)。面の数が無い時は、壁の欄そのまま
+const fudaWallAll = (r) => { const fs = HD.facesOn(r).map((f) => +fudaVal(r, 'fq:' + f) || 0).filter(Boolean); if (!fs.length) return fudaVal(r, 'wall'); return String(Math.round(fs.reduce((a, b) => a + b, +fudaVal(r, 'wall') || 0) * 100) / 100); };
+const fudaShow = (r, f) => f === 'wall' ? fudaWallAll(r) : fudaVal(r, f);
+const fudaMain = (r) => FUDA_F.map((f) => (f === 'floorQty' && fudaOne(r)) ? '床1式' : (fudaShow(r, f) ? FUDA_L[f] + fudaShow(r, f) : '')).filter(Boolean);
 // ひらいたピンは、部屋をひらいた形(2026-12-17 「ぴんを間取りのかたちで拡張して東西南北面 それぞれ数字を入れられるといいのかも ピンで貼替とか塗装とかクロカラとかも指定できたり」)
 //   まわりの 北・西・東・南 = 壁の1面ずつ(押すと、その面だけ別の行になって、㎡を打てる。細かい指定の絵と同じ中身)。真ん中 = 壁・天・床・巾。下 = 今の欄の工事
 const FUDA_D = [['北', 'n'], ['西', 'w'], ['東', 'e'], ['南', 's']];
@@ -2003,6 +2013,10 @@ const fudaSum = (r) => fudaParts(r).join(' ');
 const fudaSumHtml = (r) => { const a = fudaMain(r), fc = fudaFaces(r), m = a.length > 2 ? esc(a.slice(0, 2).join(' ')) + '<br>' + esc(a.slice(2).join(' ')) : esc(a.join(' ')); return m + (fc.length ? (m ? '<br>' : '') + esc(fc.join(' ')) : ''); };   // 3つ以上は2段(札の幅を広げない)。面ごとの数は、その下の段
 const fudaFaceOf = (f) => f === 'wall' ? '全' : f === 'ceil' ? '天' : /^fq:/.test(f || '') ? f.slice(3) : '';   // 欄の名前 → 面(全・天・東西南北)。床・巾木は ''
 const FUDA_KC = { '': ['#d7dce1', '#111827'], '貼替': ['#1f2937', '#fff'], 'クロス貼替': ['#1f2937', '#fff'], 'クロカラ': ['#16a34a', '#fff'], '塗装': ['#f59e0b', '#1f2937'], 'ジプトン塗装': ['#64748b', '#fff'], 'ジプトン貼替': ['#64748b', '#fff'] };   // 工事ごとの色 [壁の線・選んだ札の地, 選んだ札の字]。'' = まだ無い
+function fudaBurdenHtml(r, i, cur) {   // 今の欄(壁・壁の1面・天井)の負担を選ぶ: 家主・入居者(2026-12-17 「面ごとに入居者過失か家主か」。細かい指定の「入居者の過失」と同じ印)
+  const f = fudaFaceOf(cur); if (!f) return ''; const b = HD.isKashitsu(r, f) ? '入居者' : '家主';
+  return `<div class="fb" role="group" aria-label="${esc(r.name)}の${f === '天' ? '天井' : f === '全' ? '壁' : '壁 ' + f + '面'}の負担">${['家主', '入居者'].map((v) => `<button type="button" class="${b === v ? 'on' : ''}" data-act="pinBurden" data-i="${i}" data-v="${f}" data-b="${v}" aria-pressed="${b === v}">${v}</button>`).join('')}</div>`;
+}
 function fudaKindHtml(r, i, cur) {   // 今の欄の工事を選ぶ札(壁・壁の1面 = 貼替・クロカラ・塗装 / 天井 = ジプトンも)。選んだ札は、その工事の色。1面ずつの欄には「外す」も
   const f = fudaFaceOf(cur); if (!f) return '';
   const b = (k, lbl, on) => { const c = FUDA_KC[k] || FUDA_KC['貼替']; return `<button type="button" class="${on ? 'on' : ''}"${on ? ` style="--kc:${c[0]};--kt:${c[1]}"` : ''} data-act="pinKind" data-i="${i}" data-v="${f}" data-k="${esc(k)}" aria-pressed="${on}">${esc(lbl)}</button>`; };
@@ -2015,15 +2029,16 @@ function fudaHtml(r, i) {
   const tint = (f) => HD.isPaint(r, f) ? ' pt' : HD.isColor(r, f) ? ' col' : '';
   const kindOf = (f) => f === '天' ? HD.ceilKind(r) : HD.faceKind(r, f);
   const dot = (f) => { const k = kindOf(f); return (k === '貼替' || k === 'クロス貼替') ? '' : `<i class="kd" style="background:${(FUDA_KC[k] || FUDA_KC['貼替'])[0]}" title="${esc(k)}"></i>`; };   // 貼替でない時だけ、工事の色の点
-  const cell = (f) => { const v = (f === 'floorQty' && fudaOne(r)) ? '1式' : fudaVal(r, f); const lbl = (f === 'floorQty' && r.floor) ? floorKind(r.floor) : FUDA_L[f]; const ff = fudaFaceOf(f), kd = on && ff && v; return `<button type="button" class="${cur === f ? 'cur' : ''}${kd ? tint(ff) : ''}" data-act="fuda" data-i="${i}" data-f="${f}" aria-label="${esc(r.name)}の${FUDA_L[f]}"><span>${esc(lbl)}${kd ? dot(ff) : ''}</span><b class="${v ? '' : 'z'}">${v ? esc(v) : '－'}</b></button>`; };
+  const bm = (f) => HD.isKashitsu(r, f) ? '<i class="bm" title="入居者の負担">入</i>' : '';   // 入居者の負担の面だけ、小さい赤い字
+  const cell = (f) => { const v = (f === 'floorQty' && fudaOne(r)) ? '1式' : fudaShow(r, f); const lbl = (f === 'floorQty' && r.floor) ? floorKind(r.floor) : FUDA_L[f]; const ff = fudaFaceOf(f), kd = on && ff && fudaVal(r, f); return `<button type="button" class="${cur === f ? 'cur' : ''}${kd ? tint(ff) : ''}" data-act="fuda" data-i="${i}" data-f="${f}" aria-label="${esc(r.name)}の${FUDA_L[f]}"><span>${esc(lbl)}${kd ? dot(ff) + bm(ff) : ''}</span><b class="${v ? '' : 'z'}">${v ? esc(v) : '－'}</b></button>`; };
   const fv = `<div class="fv">${FUDA_F.map(cell).join('')}</div>`;
   let body = fv, cap = '';
   if (on) {   // ひらいた形。壁の線の色 = その面の工事(分けていない面は、壁の欄に数がある時だけ、壁の工事の色)。今の欄がかかる壁の線は、青くにじませる
     const split = HD.facesOn(r), wf = wallFaces(r), wv = !!fudaVal(r, 'wall'), cf = fudaFaceOf(cur);
     const inWall = (f) => !split.includes(f) && (!wf.length || wf.includes(f));   // 壁の欄(全)がかかる面
     const wc = (f) => FUDA_KC[split.includes(f) ? HD.faceKind(r, f) : (wv && inWall(f)) ? HD.faceKind(r, '全') : ''][0];
-    const dcell = (x) => { const f = x[0], k = 'fq:' + f, sp = split.includes(f), v = fudaVal(r, k), hl = cur === k || (cf === '全' && inWall(f)); return `<button type="button" class="fd fd-${x[1]}${cur === k ? ' cur' : ''}${hl ? ' hl' : ''}${sp ? tint(f) : ' off'}" data-act="fuda" data-i="${i}" data-f="${k}" aria-label="${esc(r.name)}の壁 ${f}面${sp ? '' : '。押すと、この面だけ別の行にして㎡を打てます'}"><span class="ln" style="background:${wc(f)}"></span><span class="lb">${f}${sp ? `<b class="${v ? '' : 'z'}">${v ? esc(v) : '－'}</b>` : ''}</span></button>`; };
-    body = `<div class="fx">${fv}${dcell(FUDA_D[0])}${dcell(FUDA_D[1])}${dcell(FUDA_D[2])}${dcell(FUDA_D[3])}</div>${fudaKindHtml(r, i, cur)}`;
+    const dcell = (x) => { const f = x[0], k = 'fq:' + f, sp = split.includes(f), v = fudaVal(r, k), hl = cur === k || (cf === '全' && inWall(f)); return `<button type="button" class="fd fd-${x[1]}${cur === k ? ' cur' : ''}${hl ? ' hl' : ''}${sp ? tint(f) : ' off'}" data-act="fuda" data-i="${i}" data-f="${k}" aria-label="${esc(r.name)}の壁 ${f}面${sp ? '' : '。押すと、この面だけ別の行にして㎡を打てます'}"><span class="ln" style="background:${wc(f)}"></span><span class="lb">${f}${sp ? `<b class="${v ? '' : 'z'}">${v ? esc(v) : '－'}</b>${bm(f)}` : ''}</span></button>`; };
+    body = `<div class="fx">${fv}${dcell(FUDA_D[0])}${dcell(FUDA_D[1])}${dcell(FUDA_D[2])}${dcell(FUDA_D[3])}</div>${fudaKindHtml(r, i, cur)}${fudaBurdenHtml(r, i, cur)}`;
     cap = cf === '全' ? (split.length ? `壁(${split.join('・')} 以外)` : '壁') : cf === '天' ? '天井' : cf ? cf + '面' : cur === 'floorQty' ? '床' : cur === 'haba' ? '巾木' : '';
   }
   return `<div class="fuda${on ? ' on' : ''}${sel ? ' sel' : ''}" data-fi="${i}" style="left:${r.pin.x / 10}%;top:${r.pin.y / 10}%"><button type="button" class="fn" data-act="fuda" data-i="${i}" aria-label="${esc(r.name)}のピン。押すと数を打てます"><b>${esc(r.name)}</b><small class="${sum ? '' : 'none'}">${sum ? fudaSumHtml(r) : '押して打つ'}</small>${cap ? `<em>${esc(cap)}</em>` : ''}</button>${body}</div>`;
@@ -2293,6 +2308,9 @@ function act(el) {
       else { if (!['貼替', 'クロカラ', '塗装'].includes(d.k)) return; HD.setFaceKind(room, f, d.k); }
       const ck = crossKey(room, f), o = (doc.over || {})[ck]; if (o) { delete o.price; if (!Object.keys(o).length) delete doc.over[ck]; }
       focus = '#' + fid(+d.i, HD.fieldOf(f)); break; }
+    case 'pinBurden': {   // ひらいたピンの下の切り替え: 今の欄(壁・壁の1面・天井)の負担を選ぶ。打っている欄はそのまま(ピンをひらいたままにする)
+      const f = d.v; if (!room || !(f === '全' || f === '天' || HD.FACE4.includes(f)) || !['家主', '入居者'].includes(d.b)) return;
+      setKashitsu(doc, room, f, d.b === '入居者'); focus = '#' + fid(+d.i, HD.fieldOf(f)); break; }
     case 'kashitsu': setKashitsu(doc, room, d.v, !HD.isKashitsu(room, d.v)); focus = `[data-act="kashitsu"][data-i="${d.i}"][data-v="${cssv(d.v)}"]`; break;   // 入居者の過失は面ごと
     case 'io': IO_ALL.forEach((f) => setKashitsu(doc, room, f, d.v === '入')); focus = `[data-act="io"][data-i="${d.i}"][data-v="${d.v}"]`; break;   // 入・オ: その部屋のクロスの行ぜんぶ
     case 'reasonCycle': {   // 原因: 押すたびに 経年変色 → クラック → カビ・汚れ → 経年変色 と替わる(行の下に札を出さない=行が増えない。天井・床のボタンと同じ)。2つ以上を選ぶ・外すのは、部屋名を押して開く細かい指定で
