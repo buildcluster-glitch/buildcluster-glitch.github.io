@@ -2850,7 +2850,8 @@ function bestPlan(images, room) {
   images.forEach((m, i) => {
     const label = String(m.label || '').normalize('NFKC');
     const toks = label.split(/[・,、\s]+/).map((t) => t.replace(/号室.*$/, '').trim());
-    const s = toks.includes(r) ? 3 : (/号室/.test(label) && (toks.includes(t2) || toks.includes(t1))) ? 2 : /全部屋/.test(label) ? 1 : 0;
+    const g = /号室/.test(label);
+    const s = toks.includes(r) ? 3 : (g && toks.includes(t2)) ? 2.5 : (g && toks.includes(t1)) ? 2 : /全部屋/.test(label) ? 1 : 0;   // 下2桁が合う図を、下1桁だけ合う図より先に(215 は「15号室」。「2・5・7号室」ではない)
     if (s > score) { score = s; best = i; }
   });
   return best;
