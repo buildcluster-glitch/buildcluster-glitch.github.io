@@ -541,6 +541,71 @@ html.big .ri{width:26px;height:26px;margin:0;flex:none}
 html.big .room>button.gn span{font-size:12px}
 html.big .ghead{font-size:13px}
 html.big .ghead .pi{width:20px;height:20px}
+/* ---- メモを読む(白紙に手で書いたメモ → 見積もりの候補)。試しの機能で、印を付けた端末にだけ出る ---- */
+/* 色の決まり: 青い丸 = シートに入れる物 / 黄色の札 = 字が読みにくかった所(数を確かめる) / 赤い札 = メモに入居者の負担の字があった所(負担は、入れたあとに自分で選ぶ) */
+#memoOv{z-index:30}
+#memoOv input{-webkit-user-select:text;user-select:text}
+.mbody{flex:1 1 0;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px 16px 20px}
+.mbody h3{font-size:12px;color:var(--muted);font-weight:700;margin:20px 0 0;letter-spacing:.06em}
+.mlead{font-size:13px;color:var(--ink2);margin-top:12px;line-height:1.7}
+.mrow{display:flex;gap:8px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+.mrow.off .mmain{opacity:.4}
+.mck{flex:none;width:44px;height:44px;margin:-8px 0 -8px -10px;border:0;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.mck i{width:24px;height:24px;border:2px solid var(--optline);border-radius:50%;display:block}
+.mrow.on .mck i{border-color:var(--check);background:var(--check) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 12.5l4.2 4.2L18.5 8'/%3E%3C/svg%3E") center/16px no-repeat}
+.mmain{flex:1 1 0;min-width:0}
+.mname{font-weight:700;line-height:1.5}
+.mname .pill{font-weight:400}
+.mvals{display:flex;flex-wrap:wrap;gap:2px 16px;margin-top:2px;align-items:baseline}
+.mv{white-space:nowrap;display:inline-flex;align-items:baseline;gap:4px}
+.mv small{color:var(--muted);font-size:12px}
+.mq{width:3.6em;min-height:36px;border:0;border-bottom:1.5px solid var(--line);border-radius:0;background:none;text-align:right;font:inherit;font-weight:700;padding:0 2px;color:var(--ink)}
+.mq:focus{outline:0;border-bottom-color:var(--check)}
+.mwas{font-size:12px;color:var(--muted)}
+.msrc{font-size:12px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
+.munsure{color:var(--warnink);background:var(--warnbg);font-size:11px;padding:1px 8px;border-radius:99px;margin-left:6px;font-weight:700;white-space:nowrap}
+.mten{color:var(--ngink);background:var(--ngbg);font-size:11px;padding:1px 8px;border-radius:99px;margin-left:6px;font-weight:700;white-space:nowrap}
+/* 入れ先の部屋(名前を押すと選べる)と、負担の 入｜オ(シートの行と同じ見た目・同じ決まり) */
+.msel{-webkit-appearance:none;appearance:none;max-width:100%;min-height:34px;border:0;border-bottom:1.5px dashed var(--optline);border-radius:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%237b8792' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5'/%3E%3C/svg%3E") right 2px center/11px no-repeat;font:inherit;font-weight:700;color:var(--ink);padding:0 20px 0 0;cursor:pointer}
+.msel:focus{outline:0;border-bottom-color:var(--check)}
+.mio{flex:none;width:88px;grid-row:auto;grid-column:auto}
+#memoOv .mio button{height:40px;font-size:13px}
+.mrow.off .mio{opacity:.4}
+/* 確かめる間、読ませたメモの絵を上に出したままにする(読み違いは、元の字と見比べないと分からない)。絵を押すと拡大。色の決まり: 絵の地はいつも白 */
+.mpicw{flex:none;position:relative;border-bottom:1px solid var(--line);background:#fff}
+.mpicw[hidden]{display:none}
+.mpic{max-height:34vh;overflow:auto;-webkit-overflow-scrolling:touch}
+.mpic img{display:block;width:100%;max-width:900px;height:auto;margin:0 auto;cursor:zoom-in}
+.mpicw.zoom .mpic{max-height:48vh}
+.mpicw.zoom .mpic img{width:220%;max-width:none;cursor:zoom-out}
+.mpicb{position:absolute;right:8px;bottom:8px;display:flex;gap:6px}
+.mpicb .btn{background:rgba(255,255,255,.94);color:#111827;border-color:#c7ced6;min-height:36px}
+/* 見る所へ飛ぶ札(黄色 = 要確認 / 赤 = 入居者の字あり / 灰色 = 読めなかった所)。押すたびに、次の行へ */
+.mjump{flex:none;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line)}
+.mjump[hidden]{display:none}
+.mj{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:0;padding:0 12px;border:0;border-radius:99px;font:inherit;font-size:12.5px;font-weight:700;white-space:nowrap;cursor:pointer}
+.mj i{font-style:normal;font-weight:400;opacity:.7}
+.mj.mjr{color:var(--ink2);background:var(--grey)}
+.mrow.hit{background:var(--grey)}
+/* メモを読んでいる間・読み終わった時の小さな知らせ(下の知らせの1つ上)。読む間も、シートと図を触れる */
+#memoChip{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(136px + env(safe-area-inset-bottom,0px));background:var(--band);color:var(--band-ink);padding:8px 10px 8px 14px;border-radius:10px;font-size:14px;z-index:29;width:max-content;max-width:92vw;box-shadow:0 4px 14px rgba(15,23,42,.25)}
+#memoChip[hidden]{display:none}
+#memoChip .mcw{display:flex;align-items:center;gap:10px}
+#memoChip .mct{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;min-width:0}
+#memoChip small{opacity:.75;font-size:12px}
+#memoChip .btn{flex:none;border-color:var(--band-ink);background:var(--band-ink);color:var(--band);min-height:40px;white-space:nowrap}
+#memoChip .btn.q{background:transparent;color:var(--band-ink)}
+#memoChip .mspin{flex:none;width:16px;height:16px;border-width:2px;border-color:color-mix(in srgb,var(--band-ink) 35%,transparent);border-top-color:var(--band-ink)}
+body.kpOn #memoChip{bottom:calc(var(--kpH,310px) + 72px)}
+html.dockR #memoChip{left:calc((100vw - var(--dockW,0px)) / 2)}
+.mprev{display:block;max-width:min(100%,560px);max-height:36vh;border:1px solid var(--line);border-radius:8px;background:#fff}
+.mask{text-align:left;font-size:14px;line-height:1.9;max-width:30em}
+.mfoot{flex:none;display:flex;gap:10px;align-items:center;padding:10px 16px;border-top:1.5px solid var(--ink)}
+.mfoot .btn.pri{flex:1 1 0}
+.mfoot .btn[disabled]{opacity:.4}
+.mwait{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px;text-align:center}
+.mspin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--ink);border-radius:50%;animation:mspin .9s linear infinite}
+@keyframes mspin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
@@ -564,6 +629,8 @@ html.big .ghead .pi{width:20px;height:20px}
     <button type="button" data-kp="0" style="grid-column:span 2">0</button><button type="button" data-kp=".">.</button><button type="button" class="kpsub" data-kp="close">閉じる</button></div>
 </div></div>
 <div class="ov" id="planOv" hidden></div>
+<div class="ov" id="memoOv" hidden></div>
+<div id="memoChip" role="status" hidden></div>
 <script src="sheet.js?v=16"></script>
 <script src="icons.js?v=4"></script>
 <script>
@@ -688,6 +755,13 @@ const LIST_COLS = 'id,anken_id,bukken,room,koji,motouke,status,version,line_coun
 
 const RealApi = {
   who() { const s = session(); return s ? { email: s.email, role: s.role } : null; },
+  // 手書きのメモを読む(サーバがAIに読ませて、候補を返す)。返す形: { ok, result } か { ok: false, message }
+  async memoRead(body, signal) {
+    const r = await dbFetch(MEMO_FN, { method: 'POST', body: JSON.stringify(body), signal });
+    if (r.status === 404) return { ok: false, message: 'メモを読む仕組みが、まだサーバにありません(準備中です)' };
+    const j = await r.json().catch(() => null);
+    return (j && typeof j === 'object') ? j : { ok: false, message: `読めませんでした(${r.status})` };
+  },
   async myName() { const s = session(); if (!s || !s.email) return ''; const r = await dbJson(`/rest/v1/bc_users?email=eq.${enc(s.email)}&select=display_name`); return (r[0] && r[0].display_name) || ''; },
   async items() {
     let rows;
@@ -801,6 +875,8 @@ function byNo(col) {
 
 // ---- 下書きの状態 ------------------------------------------------------------------------------
 let R = null;   // 開いている下書き
+// 負担の呼び方は、画面では「入居者・オーナー」(せまい所は 入｜オ)にそろえる。並びも 入居者 が先。中の値は見積アプリと同じ「家主・入居者」のまま(2026-12-18 ピン・シート・細かい指定で言い方が3通りあった)
+const BD_ORD = ['入居者', '家主'], BD_L = { 家主: 'オーナー', 入居者: '入居者' };
 const UI = { tab: 'rooms', openRoom: null, openLine: null, q: '', fN: '', fQ: '1', fU: '式', fP: '', confirmDel: false, hideAmount: false, band: 0, pick: null, setOpen: false, setUser: false, planShown: false, hou: '', wcalc: false };   // hou = 部屋を足す時の方角 / wcalc = 幅から計算する欄を出すか(㎡はレーザーの距離計で出るので、ふだんは畳んでおく)
 function newDoc(madori) { return { schema: 1, madori: madori || '', loft: false, stair: false, ampere: '', rooms: HD.defaultRooms(madori).map(HD.blankRoom), sel: {}, free: [], over: {}, del: {}, tags: {}, memo: '', priceCol: '' }; }
 function normalizeDoc(d) { const n = newDoc(d && d.madori); return Object.assign(n, d || {}, { rooms: (d && d.rooms) || n.rooms, sel: (d && d.sel) || {}, free: (d && d.free) || [], over: (d && d.over) || {}, del: (d && d.del) || {}, tags: (d && d.tags) || {}, plan: (d && d.plan && typeof d.plan === 'object') ? d.plan : {} }); }   // plan = 間取図への書き込み { 図の番号: { h: 図の高さ(幅を1000とした値), s: [線…] } }
@@ -1105,7 +1181,7 @@ function crossRow(r, i, f) {
   const k = HD.isKashitsu(r, f); const col = HD.isColor(r, f); const pt = HD.isPaint(r, f);
   const w = !UI.wcalc ? '' : (flat ? `幅${wIn(r, i, '天', '天井の幅', '3.6', 'w2')}×奥行${wIn(r, i, '天d', '奥行', '2.7', 'w2')}m` : `幅${wIn(r, i, f, lbl + 'の幅', f === '全' ? '3.6+2.7' : '3.6')}<button type="button" class="plus" data-act="plus" data-t="r${i}-w-${f}" aria-label="${esc(name)}の幅を足す" title="幅を足す(3.6+2.7)">＋</button>m`) + (main ? '' : '<span class="ar">→</span>');
   const q = main ? '' : qIn(r, i, field, lbl, '㎡') + '㎡';
-  return `<div class="frow"><div class="fh"><b>${esc(name)}</b><span class="fo">${main ? '' : `<button class="opt sm" data-act="faceOff" data-i="${i}" data-v="${f}" title="この面を別の行にするのをやめます(数字も外れます。すぐなら「戻す」で戻せます)">外す</button>`}${flat ? HD.CEIL_KINDS.map((x) => `<button class="opt sm ${HD.ceilKind(r) === x ? 'on' : ''}" data-act="ceilKind" data-i="${i}" data-v="${x}" aria-pressed="${HD.ceilKind(r) === x}" title="${CEIL_FULL[x]}">${x}</button>`).join('') : ''}${(f === 'ア' || flat) ? '' : `<button class="opt sm ${col ? 'on' : ''}" data-act="color" data-i="${i}" data-v="${f}" aria-pressed="${col}" title="クロスカラーリング(張替えずに塗る)。この行だけ、張替ではなくカラーリングにします">カラーリング</button><button class="opt sm ${pt ? 'on' : ''}" data-act="paint" data-i="${i}" data-v="${f}" aria-pressed="${pt}" title="塗装仕上げの壁を塗り直します。この行だけ、張替ではなく塗装にします">塗装</button>`}<button class="opt sm ${k ? 'on' : ''}" data-act="kashitsu" data-i="${i}" data-v="${f}" aria-pressed="${k}" title="入居者の過失(汚損・破損)。この行だけ入居者負担にします">入居者の過失</button></span></div>
+  return `<div class="frow"><div class="fh"><b>${esc(name)}</b><span class="fo">${main ? '' : `<button class="opt sm" data-act="faceOff" data-i="${i}" data-v="${f}" title="この面を別の行にするのをやめます(数字も外れます。すぐなら「戻す」で戻せます)">外す</button>`}${flat ? HD.CEIL_KINDS.map((x) => `<button class="opt sm ${HD.ceilKind(r) === x ? 'on' : ''}" data-act="ceilKind" data-i="${i}" data-v="${x}" aria-pressed="${HD.ceilKind(r) === x}" title="${CEIL_FULL[x]}">${x}</button>`).join('') : ''}${(f === 'ア' || flat) ? '' : `<button class="opt sm ${col ? 'on' : ''}" data-act="color" data-i="${i}" data-v="${f}" aria-pressed="${col}" title="クロスカラーリング(張替えずに塗る)。この行だけ、張替ではなくカラーリングにします">カラーリング</button><button class="opt sm ${pt ? 'on' : ''}" data-act="paint" data-i="${i}" data-v="${f}" aria-pressed="${pt}" title="塗装仕上げの壁を塗り直します。この行だけ、張替ではなく塗装にします">塗装</button>`}<button class="opt sm ${k ? 'on' : ''}" data-act="kashitsu" data-i="${i}" data-v="${f}" aria-pressed="${k}" title="入居者の過失(汚損・破損)。この行だけ入居者の負担にします">入居者の負担</button></span></div>
     ${(w || q) ? `<div class="fl">${w}${q}</div>` : ''}<div class="calc" id="r${i}-c-${f}">${UI.wcalc ? esc(HD.widthCalc(r, f, R.doc.wallH).text) : ''}</div></div>`;
 }
 // 「次へ」で進む順番は、画面に出ている欄の上から順(壁 → 天井 → 床 → 巾木 → 次の部屋の壁)。幅を打っている時は幅の欄だけを進む
@@ -1191,7 +1267,7 @@ function panelHtml() {
 const SRC_LABEL = { tap: 'タップ', num: 'タップ+数字', auto: '自動', search: '単価表から探す', free: '手書き' };
 function lineHtml(l) {
   const open = UI.openLine === l.key; const roomLine = /^r:/.test(l.key);
-  return `<div class="ln"><button data-act="line" data-k="${esc(l.key)}" aria-expanded="${open}"><span class="ck" aria-hidden="true">✓</span><span class="nm">${l.room ? esc(l.room) + ' ' : ''}${esc(l.name)}${(l.noPrice || l.askPrice) ? '<span class="flag">単価を確認</span>' : ''}${l.specs ? `<span class="sp">${esc(l.specs)}</span>` : ''}</span><span class="am">${yen((Number(l.qty) || 0) * (Number(l.price) || 0))}<small>${esc(l.qty)}${esc(l.unit)} × ${yen(l.price)}</small></span></button><button class="lx" data-act="delLine" data-k="${esc(l.key)}" aria-label="${esc([l.room, l.name].filter(Boolean).join(' '))}を消す" title="この行を消す">✕</button><div class="lb" role="group" aria-label="${esc([l.room, l.name].filter(Boolean).join(' '))}の負担">${['家主', '入居者'].map((v) => `<button class="${l.burden === v ? 'on' : ''}" data-act="burden" data-k="${esc(l.key)}" data-v="${v}" aria-pressed="${l.burden === v}">${v}</button>`).join('')}</div>${open ? `<div class="edit">
+  return `<div class="ln"><button data-act="line" data-k="${esc(l.key)}" aria-expanded="${open}"><span class="ck" aria-hidden="true">✓</span><span class="nm">${l.room ? esc(l.room) + ' ' : ''}${esc(l.name)}${(l.noPrice || l.askPrice) ? '<span class="flag">単価を確認</span>' : ''}${l.specs ? `<span class="sp">${esc(l.specs)}</span>` : ''}</span><span class="am">${yen((Number(l.qty) || 0) * (Number(l.price) || 0))}<small>${esc(l.qty)}${esc(l.unit)} × ${yen(l.price)}</small></span></button><button class="lx" data-act="delLine" data-k="${esc(l.key)}" aria-label="${esc([l.room, l.name].filter(Boolean).join(' '))}を消す" title="この行を消す">✕</button><div class="lb" role="group" aria-label="${esc([l.room, l.name].filter(Boolean).join(' '))}の負担">${BD_ORD.map((v) => `<button class="${l.burden === v ? 'on' : ''}" data-act="burden" data-k="${esc(l.key)}" data-v="${v}" aria-pressed="${l.burden === v}">${BD_L[v]}</button>`).join('')}</div>${open ? `<div class="edit">
     <label>部屋<input data-line="${esc(l.key)}" data-prop="room" value="${esc(l.room)}" list="roomList"></label>
     ${roomLine ? '' : `<label>数量<input type="number" inputmode="decimal" value="${esc(l.qty)}" data-line="${esc(l.key)}" data-prop="qty"></label>`}
     <label>単価<input type="number" inputmode="numeric" value="${esc(l.price)}" data-line="${esc(l.key)}" data-prop="price"></label>
@@ -1213,7 +1289,7 @@ function draftHtml() {
   const tags = Object.keys(R.doc.tags || {}).map((k) => { const g = [...HD.MARU, ...HD.TEIAN].find((x) => x.id === k); const v = R.doc.tags[k]; return (g && v && v.length) ? `${g.t}: ${v.join('・')}` : ''; }).filter(Boolean);
   const delCount = Object.keys(R.doc.del || {}).length;
   const W = HD.waiting(R.doc); const wText = W.map((w) => (w.room ? w.room + ' ' : '') + w.what).join('・');
-  return `<div class="dhead"><span>見積に入る下書き</span><span>${L.length}行</span></div>${R.ankenId ? `<div class="row note" style="padding-top:4px;padding-bottom:4px;overflow-wrap:anywhere">つなぎ先の見積: ${linkedAnken() ? ankLabel(linkedAnken()) : esc(R.ankenId)}${Number(R.doc.hcMaeuke) > 0 ? '<br>前受HC(家主)あり → ハウスクリーニングは家主負担' : ''}</div>` : ''}
+  return `<div class="dhead"><span>見積に入る下書き</span><span>${L.length}行</span></div>${R.ankenId ? `<div class="row note" style="padding-top:4px;padding-bottom:4px;overflow-wrap:anywhere">つなぎ先の見積: ${linkedAnken() ? ankLabel(linkedAnken()) : esc(R.ankenId)}${Number(R.doc.hcMaeuke) > 0 ? '<br>前受HC(家主)あり → ハウスクリーニングはオーナーの負担' : ''}</div>` : ''}
   ${needHtml()}
   ${W.length ? `<div class="warn ng"><div><b>㎡が空で、見積の行になっていません:</b> ${esc(wText)}</div><div class="opts"><button class="btn small" data-act="waitFix">㎡を入れる</button></div></div>` : ''}
   ${L.map(lineHtml).join('') || '<div class="row note">まだ行がありません。「内装工事」や「清掃・補修」の欄を押してください。</div>'}
@@ -1224,7 +1300,7 @@ function draftHtml() {
   ${(UI.askWait && W.length) ? `<div class="warn ng" role="alert"><div><b>㎡が空の所があります(${esc(wText)})。</b> このままだと見積の行になりません。</div><div class="opts"><button class="btn small" data-act="waitFix" id="waitAsk">㎡を入れる</button><button class="btn small" data-act="waitAnyway">このまま終える</button></div></div>` : ''}
   ${(UI.askTeian && !HD.teianCount(L)) ? `<div class="warn" role="alert"><div><b>${(R.doc.timing && R.doc.timing.teianSeenAt) ? '提案は0件です。' : '提案のタブをまだ開いていません。'}</b> このまま終えますか？</div><div class="opts"><button class="btn small" data-act="sendGoTeian">提案を見る</button><button class="btn small" data-act="sendAnyway">このまま終える</button></div></div>` : ''}
   ${regAskHtml()}
-  <div class="row" style="border:0"><p class="note" style="margin:0">本番の単価は、見積に入れるときに見積アプリで引き直します。負担は、行の下の「家主・入居者」で替えられます。行を押すと、部屋・数量・単価を直せます。</p><div class="opts"><button class="btn pri" data-act="send" id="sendBtn">台帳に登録する</button><button class="btn small" data-act="copy">文字でコピー</button></div></div>`;
+  <div class="row" style="border:0"><p class="note" style="margin:0">本番の単価は、見積に入れるときに見積アプリで引き直します。負担は、行の「入居者・オーナー」で替えられます。行を押すと、部屋・数量・単価を直せます。</p><div class="opts"><button class="btn pri" data-act="send" id="sendBtn">台帳に登録する</button><button class="btn small" data-act="copy">文字でコピー</button></div></div>`;
 }
 function footHtml() {
   const L = currentLines(); const W = HD.waiting(R.doc); const [sc, st] = statusInfo();
@@ -1395,7 +1471,7 @@ function planResize() {
 }
 function planToolsHtml() {
   const n = planCountOf(planP(planCur().key)), dock = planDocked();
-  return `<button class="opt ${UI.planDraw ? 'on' : ''}" data-act="planDraw" aria-pressed="${!!UI.planDraw}">✎ ${dock && TOUCH ? '指で書く' : '書く'}</button><button class="btn small" data-act="planZoom">拡大</button><button class="btn small" data-act="planClear" ${n ? '' : 'disabled'}>全部消す</button><button class="opt ${UI.fudaPut ? 'on' : ''}" data-act="fudaPut" aria-pressed="${!!UI.fudaPut}" title="図の上に部屋のピンを置きます。ピンを押すと、その部屋の 壁・天井・床・巾木 を打てます">ピンを置く</button>${dock ? '' : `<span class="note">${UI.planDraw ? '1本指で書く ・ 2本指で拡大と移動' : '「書く」を押すと、指で書き込めます'}</span>`}`;
+  return `<button class="opt ${UI.planDraw ? 'on' : ''}" data-act="planDraw" aria-pressed="${!!UI.planDraw}">✎ ${dock && TOUCH ? '指で書く' : '書く'}</button><button class="btn small" data-act="planZoom">拡大</button><button class="opt ${UI.fudaPut ? 'on' : ''}" data-act="fudaPut" aria-pressed="${!!UI.fudaPut}" title="図の上に部屋のピンを置きます。ピンを押すと、その部屋の 壁・天井・床・巾木 を打てます">ピンを置く</button>${memoToolsHtml(n)}${dock ? '' : `<span class="note">${UI.planDraw ? '1本指で書く ・ 2本指で拡大と移動' : '「書く」を押すと、指で書き込めます'}</span>`}`;
 }
 // 書き込みの道具の帯(切り抜き・ペン・マーカー・消しゴム・文字・図形 | 色 | 太さ | 戻す・やり直す)
 const PICO = {
@@ -1432,7 +1508,7 @@ function pwmSync() {
 }
 document.addEventListener('pointerdown', (e) => { if (PT.wm && !(e.target.closest && e.target.closest('#pwm,[data-act="pwid"]'))) { PT.wm = false; pwmSync(); } }, true);   // 一覧の外を押したら、しまう
 // 道具ごとの帯(文字を打つ欄 / 図形の種類 / 選んだ物)。中身が変わる時だけ作り直す(打っている途中の欄を作り直すと、キーボードが閉じる)
-const pctxKey = () => UI.fudaPut ? '' : PT.tool === 'txt' ? 'txt' + (PT.txt ? (PT.txt.i >= 0 ? 'e' : 'n') : '') : PT.tool === 'shape' ? 'shape' + PT.shape : PT.tool === 'sel' ? 'sel' + selCount() : '';
+const pctxKey = () => UI.fudaPut ? '' : PT.tool === 'txt' ? 'txt' + (PT.txt ? (PT.txt.i >= 0 ? 'e' : 'n') : '') : PT.tool === 'shape' ? 'shape' + PT.shape : PT.tool === 'sel' ? 'sel' + selCount() : PT.tool === 'era' ? 'era' + (planCountOf(planP(planCur().key)) ? 1 : 0) : '';
 function pctxHtml() {
   if (PT.tool === 'txt') {
     const d = PT.txt;
@@ -1440,6 +1516,8 @@ function pctxHtml() {
   }
   if (PT.tool === 'shape') return `<span class="note">形</span><div class="fch">${[2, 3, 4, 5].map((k) => `<button class="opt ${PT.shape === k ? 'on' : ''}" data-act="pshape" data-v="${k}" aria-pressed="${PT.shape === k}">${SHAPE_N[k]}</button>`).join('')}</div>`;
   if (PT.tool === 'sel') { const n = selCount(); return n ? `<span class="note">${n}個を選んでいます(引っぱると動きます)</span><div class="fch"></div><button class="btn small" data-act="pselCopy">写す</button><button class="btn small" data-act="pselDel">消す</button><button class="btn small" data-act="pselOff">やめる</button>` : '<span class="note">線や文字を囲むと選べます(押しても選べます)。選んだ物は、動かす・色を替える・写す・消す ができます</span>'; }
+  // 「全部消す」は、消しゴムの中に(2026-12-18 上の段で「拡大」「ピンを置く」の隣にあって、押し間違えやすかった)
+  if (PT.tool === 'era') return `<button class="btn small" data-act="planClear" ${planCountOf(planP(planCur().key)) ? '' : 'disabled'}>この図を全部消す</button><span class="note">すぐなら、下に出る「戻す」で戻せます</span>`;
   return '';
 }
 function pctxSync(force) {
@@ -2015,7 +2093,7 @@ const fudaFaceOf = (f) => f === 'wall' ? '全' : f === 'ceil' ? '天' : /^fq:/.t
 const FUDA_KC = { '': ['#d7dce1', '#111827'], '貼替': ['#1f2937', '#fff'], 'クロス貼替': ['#1f2937', '#fff'], 'クロカラ': ['#16a34a', '#fff'], '塗装': ['#f59e0b', '#1f2937'], 'ジプトン塗装': ['#64748b', '#fff'], 'ジプトン貼替': ['#64748b', '#fff'] };   // 工事ごとの色 [壁の線・選んだ札の地, 選んだ札の字]。'' = まだ無い
 function fudaBurdenHtml(r, i, cur) {   // 今の欄(壁・壁の1面・天井)の負担を選ぶ: 家主・入居者(2026-12-17 「面ごとに入居者過失か家主か」。細かい指定の「入居者の過失」と同じ印)
   const f = fudaFaceOf(cur); if (!f) return ''; const b = HD.isKashitsu(r, f) ? '入居者' : '家主';
-  return `<div class="fb" role="group" aria-label="${esc(r.name)}の${f === '天' ? '天井' : f === '全' ? '壁' : '壁 ' + f + '面'}の負担">${['家主', '入居者'].map((v) => `<button type="button" class="${b === v ? 'on' : ''}" data-act="pinBurden" data-i="${i}" data-v="${f}" data-b="${v}" aria-pressed="${b === v}">${v}</button>`).join('')}</div>`;
+  return `<div class="fb" role="group" aria-label="${esc(r.name)}の${f === '天' ? '天井' : f === '全' ? '壁' : '壁 ' + f + '面'}の負担">${BD_ORD.map((v) => `<button type="button" class="${b === v ? 'on' : ''}" data-act="pinBurden" data-i="${i}" data-v="${f}" data-b="${v}" aria-pressed="${b === v}">${BD_L[v]}</button>`).join('')}</div>`;
 }
 function fudaKindHtml(r, i, cur) {   // 今の欄の工事を選ぶ札(壁・壁の1面 = 貼替・クロカラ・塗装 / 天井 = ジプトンも)。選んだ札は、その工事の色。1面ずつの欄には「外す」も
   const f = fudaFaceOf(cur); if (!f) return '';
@@ -2260,6 +2338,246 @@ function markBand() {
 const cssv = (v) => String(v).replace(/["\\]/g, '\\$&');
 
 // ---- 押した時の動き ------------------------------------------------------------------------------
+// ---- メモを読む(白紙に手で書いたメモ → 見積もりの候補)-------------------------------------------
+// 試しの機能。印を付けた端末にだけ出す(アドレスの終わりに ?memo=1 で付く・?memo=0 で外れる)。
+// 流れ: 白紙の線を絵にする → サーバ(hiroidashi-read)がAIに読ませる → 候補の一覧で確かめる → ✓の物だけシートに入れる(入れる前に戻せる)
+// AIは読み違える。だから、読んだ物をそのままシートに入れず、必ず一覧をはさむ。メモのどの字から読んだか(src)と、自信のない所(sure = false)を見せる。
+const MEMO = (() => { try { const m = /[?&]memo=([01])(&|$)/.exec(location.search); if (m) localStorage.setItem('hd_memo', m[1]); return localStorage.getItem('hd_memo') === '1'; } catch (_) { return false; } })();
+const MEMO_FN = '/functions/v1/hiroidashi-read', MEMO_PX = 2200, MEMO_WAIT = 100000;
+const MEMO_F = [['wall', '壁', '㎡'], ['ceil', '天井', '㎡'], ['acc', 'アクセント', '㎡'], ['floorQty', '床', '㎡'], ['haba', '巾木', 'm']];
+const MEMO_FLOOR = ['CF', 'CF重ね', 'FT', 'FT重ね'];
+let MR = null;   // 読んでいる・確かめている途中の物 { st: 'ask' | 'wait' | 'list' | 'err', id, img, msg, rows, unread, nm }
+const MEMO_ADD = ['玄関', '廊下', '洋室', '和室', '台所', 'DK', 'LDK', '洗面所', 'トイレ', 'CL', '押入', 'ロフト'];   // 入れ先に選べる、新しい部屋の名前
+const memoNum = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.min(9999, Math.round(n * 100) / 100) : 0; };
+function memoToolsHtml(n) {
+  if (!MEMO || planCur().key !== PLAN_BLANK) return '';
+  const u = UI.memoUndo && R && UI.memoUndo.id === R.id;
+  const st = MR && R && MR.id === R.id ? MR.st : '';   // 読んでいる間は押せない・読み終わったら「候補を確かめる」に替わる
+  const b = st === 'wait' ? '<button class="btn small pri" disabled>読んでいます…</button>' : st === 'done' ? '<button class="btn small pri" data-act="memoOpen">候補を確かめる</button>' : `<button class="btn small pri" data-act="memoRead" ${n ? '' : 'disabled'} title="白紙に書いたメモを読んで、見積もりの候補を出します">メモを読む</button>`;
+  return b + (u ? '<button class="btn small" data-act="memoUndo">入れる前に戻す</button>' : '');
+}
+// 白紙の線と文字を、白い地の絵(PNG)にする。書いてある所だけを切り出して、長い辺を MEMO_PX まで大きくする(小さい字でも読めるように)
+function memoPng(key) {
+  const S = planMarks(key), T = planTexts(key); if (!S.length && !T.length) return null;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  const see = (x, y) => { x = Number(x) || 0; y = Number(y) || 0; if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; };
+  S.forEach((s) => { for (let i = 1; i + 1 < s.length; i += 2) see(s[i], s[i + 1]); });
+  T.forEach((t) => { const z = Number(t.z) || 30; see(t.x, t.y - z); see((Number(t.x) || 0) + z * String(t.t == null ? '' : t.t).length, (Number(t.y) || 0) + z * 0.3); });
+  x0 -= 24; y0 -= 24; x1 += 24; y1 += 24;
+  const w = Math.max(80, x1 - x0), h = Math.max(80, y1 - y0), k = Math.min(4, MEMO_PX / Math.max(w, h));   // k = 図の数の1が、絵の何pxか
+  const cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); g.lineCap = 'round'; g.lineJoin = 'round';
+  const col = (c, mark) => (!mark && c === 4) ? '#a07c00' : (PCOL[c] || PCOL[0]);   // 黄色のペンは、白い地で読めるように濃くする(マーカーはそのまま)
+  S.forEach((s) => { const hd = headOf(s[0]), m = / stroke-width="([\d.]+)".* d="([^"]+)"/.exec(planPath(s)); if (!m) return; g.globalAlpha = hd.k === 1 ? 0.3 : 1; g.strokeStyle = col(hd.c, hd.k === 1); g.lineWidth = Math.max(Number(m[1]) || 1, 1.6 / k); g.stroke(new Path2D(m[2])); });
+  g.globalAlpha = 1;
+  T.forEach((t) => { const z = Math.min(120, Math.max(8, Number(t.z) || 30)); g.font = `700 ${z}px sans-serif`; g.fillStyle = col(t.c, false); g.fillText(String(t.t == null ? '' : t.t), Number(t.x) || 0, Number(t.y) || 0); });
+  return cv.toDataURL('image/png').split(',')[1] || null;
+}
+// サーバへ渡す、シートの欄の一覧(鍵・名前・数える欄か)。AIは、この鍵の中からだけ選ぶ
+const memoOpts = () => Object.keys(HD.OPT).map((k) => { const o = HD.OPT[k]; return { key: k, label: [o.group, o.l, o.room && o.room !== '各室' ? '(' + o.room + ')' : ''].filter(Boolean).join(' '), count: !!o.count || !!o.qtyIn }; });
+async function memoStart(go) {
+  if (!R || !MEMO) return; const doc = R.doc;
+  if (!Api.memoRead) { toast('見本では、メモを読めません'); return; }
+  const mine = MR && MR.id === R.id ? MR : null;
+  if (!go && mine && mine.st === 'wait') { toast('いま、メモを読んでいます'); return; }
+  if (!go && mine && mine.st === 'done') { memoOpen(); return; }
+  // 読ませるのは、確かめの画面で見せた絵(読めなかった時の「もう一度読む」も、同じ絵。あとで書き足した所は、確かめの画面を通ってから)
+  const img = (go && mine && (mine.st === 'ask' || mine.st === 'err') && mine.img) || memoPng(PLAN_BLANK); if (!img) { toast('先に、白紙にメモを書いてください'); return; }
+  if (navigator.onLine === false) { toast('電波がない所では、メモを読めません'); return; }
+  if (!go) { MR = { st: 'ask', id: R.id, img }; memoRender(); return; }   // 送る前に、送る絵と注意を見せる(名前や電話が書いてあれば、消してから読ませる)
+  const ac = new AbortController(), ti = setTimeout(() => ac.abort(), MEMO_WAIT);
+  const my = MR = { st: 'wait', id: R.id, img, ac }; memoRender();   // 待つ間は、画面をふさがない(小さな知らせだけ)。シートも図も触れる
+  let j = null, msg = '';
+  try { j = await Api.memoRead({ image: img, media: 'image/png', rooms: doc.rooms.map((x) => x.name), madori: doc.madori || '', shuzen: !!doc.shuzen, opts: memoOpts() }, ac.signal); }
+  catch (e) { msg = (e && e.login) ? 'ログインしてから、もう一度押してください' : (e && e.name === 'AbortError') ? '時間がかかりすぎました。もう一度押してください' : '電波が弱くて、読めませんでした。もう一度押してください'; }
+  clearTimeout(ti);
+  if (MR !== my || !R || R.id !== my.id) return;   // 待っている間に「やめる」を押した・ほかの下書きを開いた
+  if (j && j.ok && j.result) MR = { st: 'done', id: R.id, img, res: j.result };   // 一覧は、「確かめる」を押した時に作る(待つ間にシートを直していても、今の数と比べる)
+  else MR = { st: 'err', id: R.id, img, msg: msg || (j && j.message) || '読めませんでした。もう一度押してください' };
+  memoRender();
+}
+function memoOpen() { if (!MR || !R || MR.id !== R.id || MR.st !== 'done') return; MR = Object.assign({ st: 'list', id: R.id, img: MR.img, pic: 1, zoom: false, jp: {} }, memoRows(MR.res)); memoRender(); }
+function memoDrop() { if (MR && MR.ac) { try { MR.ac.abort(); } catch (_) {} } MR = null; memoRender(); }   // やめる・ほかの下書きを開いた
+// 部屋の行を、入れ先の部屋(r.name)に合わせる。AIは、名前の書いていない場所を取り違える(廊下の数を玄関に入れる)ので、一覧で入れ先を替えられる
+//   r.all = AIが読んだ数(直せる)。r.f = そのうち、入れる数(面ごとの数が入っている部屋は、壁の合計を入れない = 2重になる)
+function memoRoomFix(r) {
+  const cur = R.doc.rooms.find((m) => m.name === r.name), byFace = !!cur && Object.values(cur.fq || {}).some((v) => memoNum(v) > 0);
+  r.all.forEach((q) => { q.was = cur ? memoNum(cur[q.k]) : 0; });
+  r.f = r.all.filter((q) => !(byFace && q.k === 'wall'));
+  r.isNew = !cur; r.byFace = byFace && r.all.some((q) => q.k === 'wall');
+  r.same = !!cur && r.f.every((q) => q.v === q.was) && (!r.floor || cur.floor === r.floor) && (!r.wallWork || HD.faceKind(cur, '全') === r.wallWork) && (!r.ceilWork || HD.ceilKind(cur) === r.ceilWork);
+  return r;
+}
+// 入れ先に選べる部屋の名前: have = 今シートにある部屋 / add = 新しく足す部屋(AIが読んだ名前と、いつもの名前)
+function memoRoomNames() {
+  const have = R.doc.rooms.map((x) => x.name), seen = MR.rows.map((x) => x.t === 'room' ? x.name0 : x.t === 'free' ? x.room0 : '').filter(Boolean);
+  return { have, add: [...new Set([...seen, ...MEMO_ADD])].filter((n) => !have.includes(n)) };
+}
+// 負担(入｜オ)の今の様子。部屋の行は、シートの行の「入・オ」と同じ = その部屋のクロスの負担。ほかの行は、その行の負担
+const memoIoState = (r) => r.t === 'room' ? (r.io ? (r.io === '入' ? 'in' : 'o') : (() => { const c = R.doc.rooms.find((m) => m.name === r.name); return c ? ioState(c) : 'o'; })()) : (r.bd === '入居者' ? 'in' : 'o');
+// AIの答えを、一覧の行にする。今のシートと同じ物は、初めから✓を外す(同じメモを2回読んでも、2重に入らない)
+function memoRows(res) {
+  const doc = R.doc, by = byNo(doc.priceCol), rows = [], S = (v) => String(v == null ? '' : v).trim();
+  // その行を入れた時の負担(シートと同じ決まりで出す: ハウスクリーニング・エアコン洗浄は入居者、ほかは家主。下書きで替えてあれば、その負担)
+  const bdOf = (key, selv, free) => { const l = HD.buildLines(Object.assign({}, doc, { rooms: [], del: {}, sel: selv ? { [key]: selv } : {}, free: free ? [free] : [] }), by).find((q) => q.key === key); return l && l.burden === '入居者' ? '入居者' : '家主'; };
+  const md = S(res.madori);
+  if (md && md !== doc.madori && madoriList().includes(md)) rows.push({ t: 'madori', on: !doc.madori, sure: true, name: '間取り ' + md, v: md, was: doc.madori || '', src: '' });
+  (Array.isArray(res.rooms) ? res.rooms : []).forEach((x) => {
+    const name = S(x && x.name); if (!name) return;
+    const all = MEMO_F.map(([k, l, u]) => ({ k, l, u, v: memoNum(x[k]), was: 0 })).filter((q) => q.v > 0);
+    const floor = MEMO_FLOOR.includes(x.floor) ? x.floor : '', wallWork = (x.wallWork === 'クロカラ' || x.wallWork === '塗装') ? x.wallWork : '', ceilWork = (HD.CEIL_KINDS.includes(x.ceilWork) && x.ceilWork !== 'クロス貼替') ? x.ceilWork : '';
+    const r = memoRoomFix({ t: 'room', sure: x.sure !== false, ten: x.tenant === true, name, name0: name, io: null, all, floor, wallWork, ceilWork, src: S(x.src) });
+    if (!r.f.length && !floor) return;
+    r.on = !r.same; rows.push(r);
+  });
+  (Array.isArray(res.picks) ? res.picks : []).forEach((p) => {
+    const o = p && HD.OPT[p.key]; if (!o) return;
+    const cnt = !!o.count || !!o.qtyIn, q = cnt ? (o.qtyIn ? memoNum(p.qty) : Math.round(memoNum(p.qty))) || 1 : 1, was = doc.sel[p.key] ? (memoNum(doc.sel[p.key].qty) || 1) : 0;
+    const bd = bdOf(p.key, { qty: q });
+    rows.push({ t: 'pick', on: was !== q, same: was === q, sure: p.sure !== false, ten: p.tenant === true, name: [o.group, o.l].filter(Boolean).join(' '), key: p.key, qty: q, cnt, str: !!o.qtyIn, unit: o.qtyIn || '', was, bd, bd0: bd, src: S(p.src) });
+  });
+  (Array.isArray(res.items) ? res.items : []).forEach((x) => {
+    if (!x) return; const no = Number(x.no) || 0, c = no ? by[no] : null, q = memoNum(x.qty) || 1;
+    if (c) { const k = 't:' + no, was = doc.sel[k] ? (memoNum(doc.sel[k].qty) || 1) : 0, bd = bdOf(k, { qty: q }); rows.push({ t: 'cat', on: was !== q, same: was === q, sure: x.sure !== false, ten: x.tenant === true, name: c.name, key: k, qty: q, unit: c.unit || '', was, bd, bd0: bd, src: S(x.src) }); return; }
+    const name = S(x.name); if (!name) return;
+    const room = S(x.room), dup = doc.free.some((f) => f.name === name && (f.room || '') === room), bd = bdOf('f:memo', null, { id: 'f:memo', name, qty: 1 });
+    rows.push({ t: 'free', on: !dup, same: dup, sure: x.sure !== false, ten: x.tenant === true, name, room, room0: room, qty: q, unit: S(x.unit) || '式', specs: S(x.specs), was: 0, bd, bd0: bd, src: S(x.src) });
+  });
+  const notes = (Array.isArray(res.notes) ? res.notes : []).map(S).filter((n) => n && !String(doc.memo || '').includes(n));
+  if (notes.length) rows.push({ t: 'note', on: true, sure: true, name: 'メモの欄に書き足す', notes, src: '' });
+  return { rows, unread: (Array.isArray(res.unread) ? res.unread : []).map(S).filter(Boolean) };
+}
+// 入れ先の部屋を選ぶ欄。部屋の行は「シートにある部屋・新しく足す部屋」、単価表に無い行は「部屋なし」も選べる
+function memoRoomSel(r, i) {
+  const nm = MR.nm || memoRoomNames(), cur = r.t === 'room' ? r.name : (r.room || '');
+  const op = (n) => `<option value="${esc(n)}"${n === cur ? ' selected' : ''}>${esc(n)}</option>`;
+  if (r.t === 'room') return `<select class="msel" data-mroom="${i}" aria-label="${esc(r.name)} の数を入れる部屋">${nm.have.length ? `<optgroup label="シートにある部屋">${nm.have.map(op).join('')}</optgroup>` : ''}<optgroup label="新しく足す部屋">${nm.add.map(op).join('')}</optgroup></select>`;
+  return `<select class="msel" data-mroom="${i}" aria-label="${esc(r.name)} の部屋"><option value=""${cur ? '' : ' selected'}>部屋なし</option>${[...nm.have, ...nm.add].map(op).join('')}</select>`;
+}
+function memoIoHtml(r, i) {
+  if (r.t !== 'room' && r.t !== 'pick' && r.t !== 'cat' && r.t !== 'free') return '';
+  // 負担を選ぶのは、ほとんど内装(部屋の行)だけ。ほかの行はオーナーがふつうなので、メモに入居者の字があった行と、初めから入居者の行(エアコンクリーニングなど)にだけ出す
+  if (r.t !== 'room' && !r.ten && r.bd0 !== '入居者' && r.bd !== '入居者') return '';
+  const s = memoIoState(r), what = esc(r.t === 'room' ? r.name + 'のクロス' : r.name);
+  return `<div class="io mio" role="group" aria-label="${what}の負担"><button type="button" class="${s === 'in' ? 'on' : s === 'mix' ? 'mix' : ''}" data-act="memoIo" data-mi="${i}" data-v="入" aria-pressed="${s === 'in'}" aria-label="${what}は入居者の負担" title="入居者の負担">入${s === 'mix' ? '<small>一部</small>' : ''}</button><button type="button" class="${s === 'o' ? 'on' : ''}" data-act="memoIo" data-mi="${i}" data-v="オ" aria-pressed="${s === 'o'}" aria-label="${what}はオーナーの負担" title="オーナーの負担">オ</button></div>`;
+}
+function memoRowHtml(r, i) {
+  const inp = (k, v, label) => `<input class="mq" inputmode="decimal" autocomplete="off" data-memo="${i}" data-mk="${k}" value="${v}" aria-label="${esc(label)}">`;
+  const was = (a, b) => (a && a !== b) ? `<span class="mwas">(今 ${a})</span>` : '';
+  let body = '';
+  if (r.t === 'room') {
+    const fl = r.floor && !r.f.some((x) => x.k === 'floorQty') ? `<span class="mv"><small>床</small><b>${esc(r.floor)}</b><span class="mwas">(数なし)</span></span>` : '';
+    body = `<div class="mvals">${r.f.map((x) => `<span class="mv"><small>${x.l}${x.k === 'floorQty' && r.floor ? ' ' + esc(r.floor) : x.k === 'wall' && r.wallWork ? ' ' + esc(r.wallWork) : x.k === 'ceil' && r.ceilWork ? ' ' + esc(r.ceilWork) : ''}</small>${inp(x.k, x.v, r.name + ' ' + x.l)}<small>${x.u}</small>${was(x.was, x.v)}</span>`).join('')}${fl}</div>${r.byFace ? '<div class="msrc">壁は、面ごとの数が入っているので入れません</div>' : ''}`;
+  } else if (r.t === 'pick' || r.t === 'cat' || r.t === 'free') {
+    const q = (r.t === 'pick' && !r.cnt) ? '' : `<span class="mv"><small>数</small>${inp('qty', r.qty, r.name + ' の数')}<small>${esc(r.unit)}</small>${was(r.was, r.qty)}</span>`;
+    const rm = r.t === 'free' ? `<span class="mv"><small>部屋</small>${memoRoomSel(r, i)}</span>` : '';
+    body = (q || rm || r.specs) ? `<div class="mvals">${q}${rm}${r.specs ? `<span class="mv"><small>${esc(r.specs)}</small></span>` : ''}</div>` : '';
+  } else if (r.t === 'note') body = `<div class="msrc" style="white-space:pre-wrap">${esc(r.notes.join('\n'))}</div>`;
+  else if (r.t === 'madori' && r.was) body = `<div class="msrc">今は ${esc(r.was)} です。替える時だけ ✓ を付けてください</div>`;
+  const twin = r.t === 'room' && MR.rows.some((x) => x !== r && x.t === 'room' && x.name === r.name);   // 入れ先が同じ行が、ほかにもある
+  return `<div class="mrow ${r.on ? 'on' : 'off'}" data-ri="${i}"><button type="button" class="mck" data-act="memoTog" data-mi="${i}" aria-pressed="${r.on}" aria-label="${esc(r.name)} を入れる"><i></i></button><div class="mmain"><div class="mname">${r.t === 'room' ? memoRoomSel(r, i) : esc(r.name)}${r.isNew ? '<span class="pill">新しい部屋</span>' : ''}${r.same ? '<span class="pill">もう入っています</span>' : ''}${twin ? '<span class="munsure">同じ部屋が2行</span>' : ''}${r.sure ? '' : '<span class="munsure">要確認</span>'}${r.ten ? '<span class="mten">入居者の字あり</span>' : ''}</div>${body}${twin ? '<div class="msrc">同じ部屋の行が、ほかにもあります。両方に ✓ があると、下の行の数が残ります</div>' : ''}${r.src ? `<div class="msrc">メモ: ${esc(r.src)}</div>` : ''}</div>${memoIoHtml(r, i)}</div>`;
+}
+function memoFoot() { const b = $('memoGo'); if (!b || !MR || !MR.rows) return; const n = MR.rows.filter((r) => r.on).length; b.disabled = !n; b.textContent = n ? `✓の ${n}件を、シートに入れる` : '入れる物を選んでください'; }
+// 一覧の中身(頭の説明と、行)。絵と飛ぶ札は作り直さない(大きな絵を、押すたびに読み直させない)
+function memoListHtml() {
+  const sec = (title, ts) => { const L = MR.rows.map((r, i) => [r, i]).filter((x) => ts.includes(x[0].t)); return L.length ? `<h3>${title}</h3>` + L.map((x) => memoRowHtml(x[0], x[1])).join('') : ''; };
+  const nU = MR.rows.some((r) => !r.sure), nT = MR.rows.some((r) => r.ten);
+  const lead = !MR.rows.length ? '<div class="mlead"><b>見積もりにできる物が、見つかりませんでした。</b></div>'
+    : `<div class="mlead">AIが読んだ候補です。読み違いがあるので、${MR.img ? '上のメモと見比べて、' : ''}数を確かめてから入れてください。青い丸の物を、シートに入れます。<br>部屋の名前を押すと、入れ先の部屋を替えられます。クロスの負担は、右の 入｜オ(入居者・オーナー)で選びます。${nU ? '<br><span class="munsure" style="margin-left:0">要確認</span> は、字が読みにくかった所です。' : ''}${nT ? '<br><span class="mten" style="margin-left:0">入居者の字あり</span> は、メモにそう書いてあった所です。自動では 入 にしないので、押して選んでください。' : ''}</div>`;
+  return lead + sec('部屋の数', ['madori', 'room']) + sec('シートの欄', ['pick']) + sec('ほかの行', ['cat', 'free']) + sec('覚え書き', ['note']) + (MR.unread.length ? '<h3 id="memoUnread">読めなかった所(手で入れてください)</h3>' + MR.unread.map((u) => `<div class="mrow"><div class="mmain">${esc(u)}</div></div>`).join('') : '');
+}
+// 見る所へ飛ぶ札。たたんだメモの絵を出すボタンも、ここに並べる
+function memoJumpHtml() {
+  const b = (v, cls, label, n) => n ? `<button type="button" class="mj ${cls}" data-act="memoJump" data-v="${v}" title="押すと、その行へ進みます">${label} ${n}件<i aria-hidden="true">›</i></button>` : '';
+  return (MR.img && MR.pic === 0 ? '<button type="button" class="btn small" data-act="memoPic">メモの絵を出す</button>' : '') + b('unsure', 'munsure', '要確認', MR.rows.filter((r) => !r.sure).length) + b('ten', 'mten', '入居者の字あり', MR.rows.filter((r) => r.ten).length) + b('unread', 'mjr', '読めなかった所', MR.unread.length);
+}
+function memoJumpSync() { const e = $('memoJump'); if (!e || !MR || !MR.rows) return; const h = memoJumpHtml(); e.innerHTML = h; e.hidden = !h; }
+function memoPicSync() { const w = $('memoPicW'); if (!w || !MR) return; w.hidden = MR.pic === 0; w.classList.toggle('zoom', !!MR.zoom); const z = $('memoZoomB'); if (z) { z.textContent = MR.zoom ? '全体' : '拡大'; z.setAttribute('aria-pressed', String(!!MR.zoom)); } }
+function memoZoom() {   // 絵を大きく・元に(見ていた所を、真ん中のままにする)
+  const p = $('memoPic'); if (!p || !MR || MR.st !== 'list') return;
+  const rx = p.scrollWidth ? (p.scrollLeft + p.clientWidth / 2) / p.scrollWidth : 0.5, ry = p.scrollHeight ? (p.scrollTop + p.clientHeight / 2) / p.scrollHeight : 0.5;
+  MR.zoom = !MR.zoom; memoPicSync();
+  p.scrollLeft = Math.max(0, rx * p.scrollWidth - p.clientWidth / 2); p.scrollTop = Math.max(0, ry * p.scrollHeight - p.clientHeight / 2);
+}
+function memoJump(v) {   // 札を押すたびに、次の行へ(終わりまで行ったら、初めへ)。行は少しの間、灰色
+  const b = $('memoList'); if (!b || !MR || !MR.rows) return; let el = null;
+  if (v === 'unread') el = $('memoUnread');
+  else { const L = MR.rows.map((r, i) => [r, i]).filter((x) => v === 'ten' ? x[0].ten : !x[0].sure).map((x) => x[1]); if (!L.length) return; MR.jp = MR.jp || {}; const k = ((MR.jp[v] == null ? -1 : MR.jp[v]) + 1) % L.length; MR.jp[v] = k; el = b.querySelector(`.mrow[data-ri="${L[k]}"]`); }
+  if (!el) return;
+  b.scrollTop += el.getBoundingClientRect().top - b.getBoundingClientRect().top - 10;
+  b.querySelectorAll('.mrow.hit').forEach((x) => x.classList.remove('hit'));
+  const row = el.classList.contains('mrow') ? el : el.nextElementSibling; if (row) { row.classList.add('hit'); clearTimeout(memoJump.t); memoJump.t = setTimeout(() => row.classList.remove('hit'), 1600); }
+}
+function memoChipHtml() {
+  if (MR.st === 'wait') return '<div class="mcw" id="memoWait"><i class="mspin" aria-hidden="true"></i><span class="mct"><b>メモを読んでいます</b><small>30秒ほど。このまま続けられます</small></span><button type="button" class="btn small q" data-act="memoClose">やめる</button></div>';
+  if (MR.st === 'done') return '<div class="mcw" id="memoDone"><span class="mct"><b>メモを読み終わりました</b></span><button type="button" class="btn small" data-act="memoOpen">確かめる</button></div>';
+  return `<div class="mcw" id="memoErr"><span class="mct"><b>${esc(MR.msg)}</b></span><button type="button" class="btn small" data-act="memoReadGo">もう一度読む</button><button type="button" class="btn small q" data-act="memoClose">やめる</button></div>`;
+}
+function memoRender() {
+  const o = $('memoOv'), c = $('memoChip'); if (!o) return;
+  if (MR && (!R || MR.id !== R.id)) MR = null;
+  const chip = !!MR && (MR.st === 'wait' || MR.st === 'done' || MR.st === 'err');   // 読んでいる・読み終わった・読めなかった は、小さな知らせで出す(画面をふさがない)
+  if (c) { c.hidden = !chip; c.dataset.st = chip ? MR.st : ''; c.innerHTML = chip ? memoChipHtml() : ''; }
+  const pt = $('ptools'); if (pt && R) pt.innerHTML = planToolsHtml();   // 図の道具の「メモを読む」も、今の様子に合わせる
+  if (!MR || chip) { o.hidden = true; o.innerHTML = ''; return; }
+  const head = '<div class="ovbar"><b>メモから見積もりへ</b><button type="button" class="btn small" data-act="memoClose">やめる</button></div>';
+  if (MR.st === 'ask') o.innerHTML = head + `<div class="mwait" id="memoAsk"><div><b>このメモを、AIに読ませます</b></div><img class="mprev" alt="AIに送るメモの絵" src="data:image/png;base64,${MR.img}"><div class="mask">・上の絵を、外のAIに送って読ませます。<br>・入居者の名前・電話番号・鍵の番号が書いてあれば、消してから読ませてください。<br>・1回 およそ30円かかります。</div><button type="button" class="btn pri" data-act="memoReadGo">読ませる</button></div>`;
+  else {
+    MR.nm = memoRoomNames();
+    if (!$('memoList')) o.innerHTML = head + (MR.img ? `<div class="mpicw" id="memoPicW"><div class="mpic" id="memoPic"><img alt="読ませたメモの絵" data-act="memoZoom" src="data:image/png;base64,${MR.img}"></div><div class="mpicb"><button type="button" class="btn small" data-act="memoZoom" id="memoZoomB" aria-pressed="false">拡大</button><button type="button" class="btn small" data-act="memoPic">たたむ</button></div></div>` : '') + '<div class="mjump" id="memoJump" hidden></div><div class="mbody" id="memoList"></div><div class="mfoot"><button type="button" class="btn pri" id="memoGo" data-act="memoApply"></button></div>';
+    $('memoList').innerHTML = memoListHtml(); memoPicSync(); memoJumpSync(); memoFoot();
+  }
+  o.hidden = false;
+}
+function memoEdit(t) {
+  const r = MR && MR.rows && MR.rows[+t.dataset.memo]; if (!r) return;
+  const v = memoNum(String(t.value).normalize('NFKC')), k = t.dataset.mk;
+  if (k === 'qty') r.qty = v; else { const f = (r.f || []).find((x) => x.k === k); if (f) f.v = v; }
+}
+// 一覧を作り直す(今の位置のまま)。入れ先の部屋・負担を替えた時
+function memoRedraw(sel) { const b = $('memoList'), y = b ? b.scrollTop : 0; memoRender(); const n = $('memoList'); if (n) n.scrollTop = y; const e = sel && document.querySelector('#memoOv ' + sel); if (e) e.focus({ preventScroll: true }); }
+// 入れ先の部屋を替えた。部屋の行は、新しい入れ先の今の数と比べ直す(同じなら✓を外す)
+function memoRoom(t) {
+  const i = +t.dataset.mroom, r = MR && MR.rows && MR.rows[i]; if (!r) return; const v = String(t.value || '');
+  if (r.t === 'room') { if (!v || v === r.name) return; r.name = v; memoRoomFix(r); r.on = !r.same && (r.f.length > 0 || !!r.floor); }
+  else if (r.t === 'free') { r.room = v; r.same = R.doc.free.some((f) => f.name === r.name && (f.room || '') === v); }
+  else return;
+  memoRedraw(`[data-mroom="${i}"]`);
+}
+const memoSnap = (doc) => JSON.stringify(Object.assign({}, doc, { plan: undefined, timing: undefined }));   // 図の書き込みと、時刻の控えは比べない
+function memoApply() {
+  if (!MR || MR.st !== 'list' || !R || MR.id !== R.id) return;
+  const doc = R.doc, L = MR.rows.filter((r) => r.on); if (!L.length) return;
+  const before = JSON.stringify(doc);
+  const bdSet = (r) => { if (r.bd !== r.bd0) { const ov = doc.over || (doc.over = {}); ov[r.key] = Object.assign(ov[r.key] || {}, { burden: r.bd }); } };   // 一覧で負担を替えた行だけ、下書きの負担の控えに書く
+  L.forEach((r) => {
+    if (r.t === 'madori') doc.madori = r.v;
+    else if (r.t === 'room') {
+      let m = doc.rooms.find((x) => x.name === r.name); if (!m) { m = mkRoom(r.name); doc.rooms.push(m); }
+      r.f.forEach((x) => { if (x.v > 0) m[x.k] = String(x.v); });
+      if (r.floor) m.floor = r.floor;
+      if (r.wallWork) HD.setFaceKind(m, '全', r.wallWork);
+      if (r.ceilWork) HD.setCeilKind(m, r.ceilWork);
+      if (r.io) IO_ALL.forEach((f) => setKashitsu(doc, m, f, r.io === '入'));   // シートの行の「入・オ」を押したのと同じ(その部屋のクロスの行ぜんぶ)
+    }
+    else if (r.t === 'pick') { doc.sel[r.key] = { qty: !r.cnt ? 1 : r.str ? String(r.qty || 1) : Math.max(1, Math.round(r.qty || 1)) }; bdSet(r); }
+    else if (r.t === 'cat') { doc.sel[r.key] = { qty: r.qty || 1 }; bdSet(r); }
+    else if (r.t === 'free') doc.free.push(Object.assign({ id: 'f:' + rid('', 4), name: r.name, qty: r.qty || 1, unit: r.unit || '式', price: 0 }, r.room ? { room: r.room } : {}, r.specs ? { specs: r.specs } : {}, r.bd !== r.bd0 ? { burden: r.bd } : {}));
+    else if (r.t === 'note') doc.memo = [doc.memo, r.notes.join('\n')].filter(Boolean).join('\n');
+  });
+  UI.memoUndo = { id: R.id, doc: before, after: memoSnap(doc) };
+  MR = null; memoRender(); changed(); rerender(); if ($('ptools')) planBarRefresh();   // 図が出ていれば、道具の帯の「入れる前に戻す」を出し直す(上に貼り付けた図でも)
+  const nt = L.filter((r) => r.ten && (r.t === 'room' ? r.io !== '入' : r.bd !== '入居者')).length;   // メモに入居者の字があったのに、オーナーのまま入れた行
+  toast(`${L.length}件を、シートに入れました` + (nt ? `(入居者の字があった ${nt}件は、オーナーの負担のままです)` : ''), { act: 'memoUndo', label: '元に戻す' });
+}
+// 入れる前に戻す。図の書き込みは、今のままにする(戻すのは、シートの中身だけ)。入れたあとに手で直した所がある時は、もう一度聞く
+function memoUndo(sure) {
+  const u = UI.memoUndo; if (!u || !R || u.id !== R.id) return;
+  if (!sure && memoSnap(R.doc) !== u.after) { toast('メモを入れたあとに直した所も、戻ります', { act: 'memoUndoSure', label: '戻す' }); return; }
+  const plan = R.doc.plan; R.doc = JSON.parse(u.doc); if (plan) R.doc.plan = plan; else delete R.doc.plan;
+  UI.memoUndo = null; changed(); rerender(); if ($('ptools')) planBarRefresh();   // 図が出ていれば、道具の帯の「入れる前に戻す」を出し直す(上に貼り付けた図でも)
+  toast('メモを入れる前に戻しました');
+}
 function act(el) {
   const a = el.dataset.act, d = el.dataset; const doc = R && R.doc; let focus = null, dirty = true, say = '', sayKey = null;
   const room = d.i != null ? doc.rooms[+d.i] : (d.n != null && /^\d+$/.test(d.n) ? doc.rooms[+d.n] : null);
@@ -2350,6 +2668,18 @@ function act(el) {
       if (doc.rooms.some((r) => r.name === nm)) { toast(d.hou && !UI.hou ? `${nm} は、もうあります。方角を選んでから足してください` : `${nm} は、もうあります`); return; }
       addRoom(nm); if (UI.hou) { const a0 = UI.cpAng || 0; UI.cpPrev = a0; UI.cpAng = a0 + (((0 - a0) % 360 + 540) % 360 - 180); UI.cpT = Date.now(); } UI.hou = ''; say = `${nm} を足しました`; break; }
     case 'addRoomText': { const e = $('newRoom'); const v = e && e.value.trim(); if (!v) { if (e) e.focus(); return; } if (doc.rooms.some((r) => r.name === v)) { toast(`${v} は、もうあります`); return; } addRoom(v); UI.newRoom = ''; say = `${v} を足しました`; break; }
+    case 'memoRead': memoStart(false); return;
+    case 'memoReadGo': memoStart(true); return;
+    case 'memoClose': memoDrop(); return;
+    case 'memoOpen': memoOpen(); return;
+    case 'memoPic': if (MR && MR.st === 'list') { MR.pic = MR.pic === 0 ? 1 : 0; memoPicSync(); memoJumpSync(); } return;
+    case 'memoZoom': memoZoom(); return;
+    case 'memoJump': memoJump(d.v); return;
+    case 'memoIo': { const r = MR && MR.rows && MR.rows[+d.mi]; if (!r) return; if (r.t === 'room') r.io = d.v === '入' ? '入' : 'オ'; else r.bd = d.v === '入' ? '入居者' : '家主'; memoRedraw(`[data-act="memoIo"][data-mi="${d.mi}"][data-v="${d.v}"]`); return; }
+    case 'memoTog': { const r = MR && MR.rows && MR.rows[+d.mi]; if (!r) return; r.on = !r.on; const row = el.closest('.mrow'); if (row) row.className = 'mrow ' + (r.on ? 'on' : 'off'); el.setAttribute('aria-pressed', String(r.on)); memoFoot(); return; }
+    case 'memoApply': memoApply(); return;
+    case 'memoUndo': memoUndo(false); return;
+    case 'memoUndoSure': memoUndo(true); return;
     case 'addItem': { const k = 't:' + d.no; if (doc.sel[k]) doc.sel[k].qty++; else doc.sel[k] = { qty: 1 }; toast(byNo(doc.priceCol)[d.no].name + ' を足しました'); break; }
     case 'addFree': { const n = UI.fN.trim(); if (!n) { const e = $('fN'); if (e) e.focus(); return; } doc.free.push({ id: 'f:' + rid('', 4), name: n, qty: Number(UI.fQ) || 1, unit: UI.fU || '式', price: Number(UI.fP) || 0 }); UI.fN = ''; UI.fQ = '1'; UI.fU = '式'; UI.fP = ''; toast('足しました'); focus = '#fN'; break; }
     case 'line': UI.openLine = UI.openLine === d.k ? null : d.k; dirty = false; focus = `.ln button[data-k="${cssv(d.k)}"]`; break;
@@ -2582,6 +2912,8 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('input', (e) => {
   const t = e.target;
+  if (t.dataset.memo != null) { memoEdit(t); return; }   // メモの候補の数を直した
+  if (t.dataset.mroom != null) return;   // メモの候補の入れ先の部屋(替えた時は change で受ける)
   if (t.dataset.ui) {
     UI[t.dataset.ui] = t.value;
     if (t.dataset.ui === 'q') { const box = $('sres'); if (box) { const q = norm(UI.q); const by = byNo(R.doc.priceCol); const hits = q ? CAT.filter((c) => norm(c.name).includes(q)).slice(0, 15) : []; box.innerHTML = hits.map((c) => `<button data-act="addItem" data-no="${c.no}"><span>${R.doc.sel['t:' + c.no] ? '✓ ' : ''}${esc(c.name)}</span><span class="amt">${by[c.no].price == null ? '単価なし' : yen(by[c.no].price)}/${esc(c.unit)}</span></button>`).join('') + (q && !hits.length ? '<div class="note">単価表にありません。下の欄に書いてください。</div>' : ''); } }
@@ -2620,6 +2952,7 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', (e) => {
   const t = e.target; if (!t.dataset) return;
+  if (t.dataset.mroom != null) { memoRoom(t); return; }   // メモの候補の入れ先の部屋を替えた
   if (t.dataset.line) renderDraftOnly();
   if (t.dataset.cnt != null && R) { const k = t.dataset.cnt; UI.pick = null; rerender(`[data-act="pick"][data-k="${cssv(k)}"]`); const l = lineOf(k); if (l) toast('＋' + l); }
 });
@@ -2917,7 +3250,7 @@ async function loadPlan(bukken) {
   } catch (_) {}
 }
 async function openEditor(p) {
-  OPEN_P = p; R = null; SYNCING = true; openTry = 0; planAt = 0; clearTimeout(openT);
+  OPEN_P = p; memoDrop(); R = null; SYNCING = true; openTry = 0; planAt = 0; clearTimeout(openT);
   UI.planPicked = false; UI.dockShow = false;   // 図の選び方・白紙を出したかは、下書きごと
   UI.fudaPut = false; UI.fudaOn = null; UI.fudaSel = 0; PT.sel = null; PT.txt = null;   // 札を置く途中・ひらいた札も、下書きごと
   let ok = false;
