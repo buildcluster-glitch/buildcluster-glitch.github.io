@@ -653,7 +653,7 @@ html.dockR #memoChip{left:calc((100vw - var(--dockW,0px)) / 2)}
 <div class="ov" id="planOv" hidden></div>
 <div class="ov" id="memoOv" hidden></div>
 <div id="memoChip" role="status" hidden></div>
-<script src="sheet.js?v=18"></script>
+<script src="sheet.js?v=20"></script>
 <script src="icons.js?v=5"></script>
 <script>
 'use strict';
@@ -1322,8 +1322,7 @@ function groupsHtml(G) {
 }
 function panelHtml() {
   if (UI.tab === 'rooms') return panelRooms();
-  if (UI.tab === 'maru') return groupsHtml(maruGroups());
-  if (UI.tab === 'teian') return groupsHtml(HD.TEIAN);
+  if (tabGroups()) return groupsHtml(tabGroups());
   if (UI.tab === 'more') return panelMore();
   return '';
 }
@@ -1356,14 +1355,14 @@ function draftHtml() {
   return `<div class="dhead"><span>見積に入る下書き</span><span>${L.length}行</span></div>${R.ankenId ? `<div class="row note" style="padding-top:4px;padding-bottom:4px;overflow-wrap:anywhere">つなぎ先の見積: ${linkedAnken() ? ankLabel(linkedAnken()) : esc(R.ankenId)}${Number(R.doc.hcMaeuke) > 0 ? '<br>前受HC(家主)あり → ハウスクリーニングはオーナーの負担' : ''}</div>` : ''}
   ${needHtml()}
   ${W.length ? `<div class="warn ng"><div><b>㎡が空で、見積の行になっていません:</b> ${esc(wText)}</div><div class="opts"><button class="btn small" data-act="waitFix">㎡を入れる</button></div></div>` : ''}
-  ${L.map(lineHtml).join('') || '<div class="row note">まだ行がありません。「内装工事」や「清掃・補修」の欄を押してください。</div>'}
+  ${L.map(lineHtml).join('') || '<div class="row note">まだ行がありません。「内装工事」や「水回り」「電気」の欄を押してください。</div>'}
   <div class="total"><span>合計(税別)</span><span class="amt">${yen(total)}</span></div>
   ${keepHtml()}
   ${tags.length || R.doc.memo ? `<div class="row"><div class="lbl">メモ</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc([...tags, R.doc.memo].filter(Boolean).join('\n'))}</div></div>` : ''}
   ${planMarkCount() ? `<div class="row"><div class="lbl">間取図の書き込み</div><div><button class="btn small" data-act="planOpen">書き込みを見る(${planMarkCount()})</button></div></div>` : ''}
   ${delCount ? `<div class="row"><button class="btn small" data-act="restoreDel">消した行を戻す(${delCount}行)</button></div>` : ''}
   ${(UI.askWait && W.length) ? `<div class="warn ng" role="alert"><div><b>㎡が空の所があります(${esc(wText)})。</b> このままだと見積の行になりません。</div><div class="opts"><button class="btn small" data-act="waitFix" id="waitAsk">㎡を入れる</button><button class="btn small" data-act="waitAnyway">このまま終える</button></div></div>` : ''}
-  ${(UI.askTeian && !HD.teianCount(L)) ? `<div class="warn" role="alert"><div><b>${(R.doc.timing && R.doc.timing.teianSeenAt) ? '提案は0件です。' : '提案のタブをまだ開いていません。'}</b> このまま終えますか？</div><div class="opts"><button class="btn small" data-act="sendGoTeian">提案を見る</button><button class="btn small" data-act="sendAnyway">このまま終える</button></div></div>` : ''}
+  ${(UI.askTeian && !HD.teianCount(L)) ? `<div class="warn" role="alert"><div><b>${(R.doc.timing && R.doc.timing.teianSeenAt) ? '交換の提案は0件です。' : '水回り・電気のタブをまだ開いていません。'}</b> このまま終えますか？</div><div class="opts"><button class="btn small" data-act="sendGoTeian">水回り・電気を見る</button><button class="btn small" data-act="sendAnyway">このまま終える</button></div></div>` : ''}
   ${regAskHtml()}
   <div class="row" style="border:0"><p class="note" style="margin:0">本番の単価は、見積に入れるときに見積アプリで引き直します。負担は、行の「入居者・オーナー」で替えられます。行を押すと、部屋・数量・単価・メモを直せます。</p><div class="opts"><button class="btn pri" data-act="send" id="sendBtn">台帳に登録する</button><button class="btn small" data-act="copy">文字でコピー</button></div></div>`;
 }
@@ -2260,7 +2259,9 @@ WIDE.addEventListener('change', () => {
   if (WIDE.matches && UI.tab === 'draft') { UI.tab = 'rooms'; renderParts(); }   // 下書きのタブを見ている時に広くなったら、左が空にならないよう最初のタブへ(下書きは右に出る)
   else renderDraftOnly();
 });
-const TABS = [['rooms', '内装工事'], ['maru', '清掃・補修'], ['teian', '提案'], ['more', '追加'], ['draft', '見積もり']];
+// 水回り・電気・補修ほか は、ジャンルごとのタブ(2026-12-20 提案と補修を行ったり来たりしないように。並びは sheet.js の GENRE)
+const TABS = [['rooms', '内装工事'], ['mizu', '水回り'], ['denki', '電気'], ['maru', '補修・ほか'], ['more', '追加'], ['draft', '見積もり']];
+const TEIAN_TABS = { mizu: 1, denki: 1 };   // 交換の提案が多いタブ(開いたら「提案を見た」と数える)
 const barSub = () => [DEMO && '見本', R.doc.shuzen && '修繕', R.doc.madori, R.doc.priceCol].filter(Boolean).join('・') || '間取り・元請けを選ぶ';
 // 歯車の中: 間取り・元請け・ロフト・内階段・アンペア・金額を隠す・つないでいる見積
 function madoriList() {
@@ -2301,10 +2302,10 @@ const colWarnHtml = () => (R.doc.priceCol ? '' : '<div class="warn">元請けを
   + (!R.doc.shuzen && R.doc.madori && !HD.hcM2Kind(R.doc) && !HD.hcItem(R.doc.madori, R.doc.loft, R.doc.stair) ? `<div class="warn ng" id="hcNone"><b>間取り「${esc(R.doc.madori)}」では、ハウスクリーニングの行が自動で入りません。</b> 歯車の中で間取りを選び直すか、「追加」から入れてください。</div>` : '');   // 「メゾネット」だけ・「タワマン」など、単価表の行を決められない字
 const roomListHtml = () => `${R.doc.rooms.map((r) => `<option value="${esc(r.name)}">`).join('')}<option value="全室"><option value="各室"><option value="浴室"><option value="バルコニー">`;
 // 帯へ飛ぶ見出し(丸付け・提案)。押した数を赤い数字で出す
-const BAND_SHORT = { 'スイッチ・コンセント交換提案(コスモ)': 'コスモ', '鏡磨き・エアコン洗浄': '鏡・エアコン', 'ワックス剥離・処分品': 'ワックス・処分', '消耗品交換': '消耗品', '火災警報器交換': '警報器', '水回り補修工事': '水回り', '交換・補修工事': '交換・補修', '塗装工事': '塗装', '大工工事': '大工', '照明交換提案': '照明', '水回り設備交換提案': '水栓', '化粧台交換提案': '化粧台', '電気工事提案': '電気', 'フローリング工事': 'フローリング', '便座交換提案': '便座', 'シート施工提案': 'シート', 'エアコン交換提案': 'エアコン交換' };
-const maruGroups = () => (R && R.doc && R.doc.shuzen) ? [...HD.SHUZEN, ...HD.MARU] : HD.MARU;   // 修繕の時だけ、一番上に出張費
+const BAND_SHORT = { 'スイッチ・コンセント交換提案(コスモ)': 'コスモ', '鏡磨き・エアコン洗浄': '鏡・エアコン', 'ワックス剥離・処分品': 'ワックス・処分', '消耗品交換': '消耗品', '火災警報器交換': '警報器', '水回り補修工事': 'シール・補修', '交換・補修工事': '交換・補修', '塗装工事': '塗装', '大工工事': '大工', '照明交換提案': '照明', '水回り設備交換提案': '水栓', '化粧台交換提案': '化粧台', '電気工事提案': '電気', 'フローリング工事': 'フローリング', '便座交換提案': '便座', 'シート施工提案': 'シート', 'エアコン交換提案': 'エアコン交換', '電池・電球交換': '電池・電球', 'スイッチ・コンセント': 'スイッチ', '換気扇・レンジフード': '換気扇', 'TVドアホン': 'ドアホン' };
+const maruGroups = () => (R && R.doc && R.doc.shuzen) ? [...HD.SHUZEN, ...HD.GENRE.maru] : HD.GENRE.maru;   // 修繕の時だけ、一番上に出張費
 const isBig = () => document.documentElement.classList.contains('big');   // 広い画面で右の下書きを並べない時(丸付けが2列になる)
-const tabGroups = () => UI.tab === 'maru' ? maruGroups() : UI.tab === 'teian' ? HD.TEIAN : null;
+const tabGroups = () => UI.tab === 'maru' ? maruGroups() : (HD.GENRE[UI.tab] || null);
 function jumpHtml() {
   const G = tabGroups(); if (!G) return '';
   const out = []; let cur = null;
@@ -2649,7 +2650,7 @@ function act(el) {
   const a = el.dataset.act, d = el.dataset; const doc = R && R.doc; let focus = null, dirty = true, say = '', sayKey = null;
   const room = d.i != null ? doc.rooms[+d.i] : (d.n != null && /^\d+$/.test(d.n) ? doc.rooms[+d.n] : null);
   switch (a) {
-    case 'tab': if (UI.mm) { mmEnd(UI.mm); UI.mm = null; } UI.tab = d.v; UI.band = 0; jumpPick = null; dirty = false; if (d.v === 'teian') { const t = doc.timing || (doc.timing = {}); if (!t.teianSeenAt) { t.teianSeenAt = new Date().toISOString(); persistSoon(); } } focus = `.tabs [data-v="${d.v}"]`; rerender(focus); toPanelTop(); return;
+    case 'tab': if (UI.mm) { mmEnd(UI.mm); UI.mm = null; } UI.tab = d.v; UI.band = 0; jumpPick = null; dirty = false; if (TEIAN_TABS[d.v]) { const t = doc.timing || (doc.timing = {}); if (!t.teianSeenAt) { t.teianSeenAt = new Date().toISOString(); persistSoon(); } } focus = `.tabs [data-v="${d.v}"]`; rerender(focus); toPanelTop(); return;
     case 'opt': { const o = HD.OPT[d.k] || {}; if (doc.sel[d.k]) { const l = lineOf(d.k); mmStash(d.k); delete doc.sel[d.k]; if (UI.pick === d.k) UI.pick = null; say = l ? l + ' を外しました' : ''; } else { doc.sel[d.k] = Object.assign({ qty: o.qtyIn ? '' : 1 }, mmBack(d.k)); sayKey = d.k; } focus = (o.qtyIn && doc.sel[d.k]) ? `[data-selqty="${cssv(d.k)}"]` : `.opt[data-k="${cssv(d.k)}"]`; break; }
     case 'inc': doc.sel[d.k].qty++; sayKey = d.k; focus = `[data-act="inc"][data-k="${cssv(d.k)}"]`; break;
     case 'dec': doc.sel[d.k].qty--; if (doc.sel[d.k].qty <= 0) { mmStash(d.k); delete doc.sel[d.k]; if (UI.pick === d.k) UI.pick = null; focus = `.opt[data-k="${cssv(d.k)}"]`; } else { sayKey = d.k; focus = `[data-act="dec"][data-k="${cssv(d.k)}"]`; } break;
@@ -2876,12 +2877,12 @@ function act(el) {
     case 'waitFix': {   // ㎡が空の1つ目へ連れていく
       UI.askWait = false; const w = HD.waiting(doc)[0]; if (!w) { renderDraftOnly(); return; }
       if (w.hc) { renderParts(); const el = $('hcQty'); if (el) { el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); } return; }
-      if (w.key) { UI.tab = 'maru'; focus = `[data-selqty="${cssv(w.key)}"]`; } else { UI.tab = 'rooms'; UI.openRoom = w.room; focus = `#r${w.i}-${w.f || 'floorQty'}`; }
+      if (w.key) { UI.tab = HD.GENRE_OF[String(w.key).split(':')[0]] || 'maru'; focus = `[data-selqty="${cssv(w.key)}"]`; } else { UI.tab = 'rooms'; UI.openRoom = w.room; focus = `#r${w.i}-${w.f || 'floorQty'}`; }
       renderParts(); const el = document.querySelector(focus); if (el) { el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); } return;
     }
     case 'waitAnyway': UI.askWait = false; UI.waitOk = JSON.stringify(HD.waiting(doc)); return act({ dataset: { act: 'send' } });
     case 'sendAnyway': { doc.teianOk = true; UI.askTeian = false; const t = doc.timing || (doc.timing = {}); t.teianSkipped = true; finishSend(); renderDraftOnly(); return; }
-    case 'sendGoTeian': { UI.askTeian = false; UI.tab = 'teian'; const t = doc.timing || (doc.timing = {}); t.teianWent = true; if (!t.teianSeenAt) t.teianSeenAt = new Date().toISOString(); dirty = false; persistSoon(); UI.band = 0; jumpPick = null; rerender('.tabs [data-v="teian"]'); toPanelTop(); return; }
+    case 'sendGoTeian': { UI.askTeian = false; UI.tab = 'mizu'; const t = doc.timing || (doc.timing = {}); t.teianWent = true; if (!t.teianSeenAt) t.teianSeenAt = new Date().toISOString(); dirty = false; persistSoon(); UI.band = 0; jumpPick = null; rerender('.tabs [data-v="mizu"]'); toPanelTop(); return; }
     case 'copy': copyText(); return;
     case 'delAsk': UI.confirmDel = true; dirty = false; focus = '[data-act="delDraft"]'; break;
     case 'delCancel': UI.confirmDel = false; dirty = false; break;

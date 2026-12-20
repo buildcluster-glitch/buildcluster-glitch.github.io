@@ -5,6 +5,7 @@
   const O = (l, no, x) => Object.assign({ l, no }, x || {});
   const B = (t) => ({ band: t });
   const G = (id, t, opts, x) => Object.assign({ id, t, opts }, x || {});   // c:1 = 台数を増減できる
+  const KARAN = '※吐水部根本パッキン水漏れ有り';
   const T = (id, t, vals) => ({ id, t, vals, tag: 1 });                    // 行にならないメモ(間取図や段取り用)
 
   const SIDE = [
@@ -24,7 +25,8 @@
     G('wax', 'ワックス剥離', [O('要', 'wax'), O('㎡で', 377, { qtyIn: '㎡' })], { c: 0 }),   // qtyIn = 押したら数字を打つ(打つまで行にならない)
     G('shobun', '処分品', [O('物干', 248), O('風呂フタ', 251), O('ガス台', 249), O('ガスストーブ', 250)]),
     B('消耗品交換'),
-    G('pakkin', 'パッキン', [O('台所', 80, { room: '台所' }), O('洗濯', 80, { room: '洗面所', specs: '洗濯' }), O('化粧台', 80, { room: '洗面所', specs: '化粧台' }), O('浴室', 80, { room: '浴室' })], { c: 1 }),
+    // カラン根本(水栓の吐水部の根本のパッキン)は単価表の別の品目(82)。摘要は単価表の備考と同じ字(12/20「パッキンにカラン根本ってのを追加したい 台所と浴室」)
+    G('pakkin', 'パッキン', [O('台所', 80, { room: '台所' }), O('洗濯', 80, { room: '洗面所', specs: '洗濯' }), O('化粧台', 80, { room: '洗面所', specs: '化粧台' }), O('浴室', 80, { room: '浴室' }), O('カラン根本 台所', 82, { room: '台所', specs: KARAN }), O('カラン根本 浴室', 82, { room: '浴室', specs: KARAN })], { c: 1 }),
     G('denchi', '電池', [O('AC', 86), O('照明', 85), O('ガス', 87), O('チャイム', 88)], { c: 1 }),
     G('kiku', 'キク', [O('小', 93), O('大', 94)], { c: 1 }),
     G('kago', 'カゴ', [O('小', 96), O('大', 97)], { c: 1 }),
@@ -105,6 +107,40 @@
     T('acx2', '室外機の場所', ['壁天', '地']),
     T('acx3', '手配', ['設備業者']),
   ];
+
+  // タブの並び(2026-12-20「提案と補修をいったりきたりするのが結構めんどう」「水回りとか電気とかでジャンルごとに」)。
+  // 欄そのもの(MARU・TEIAN)と見積の行の順(ALL_GROUPS)は変えない。ここは画面に並べる順だけ。同じ物を見て決める欄(パッキンと水栓交換・電球と照明交換・洗浄とエアコン交換)を隣に置く
+  const GID = new Map([...MARU, ...TEIAN].filter((g) => g.id).map((g) => [g.id, g]));
+  const LAY = (rows) => rows.reduce((a, [band, ...ids]) => a.concat([B(band)], ids.map((id) => GID.get(id))), []);
+  const GENRE = {
+    mizu: LAY([
+      ['消耗品交換', 'pakkin', 'kiku', 'kago'],
+      ['水回り補修工事', 'dseal', 'bseal', 'bseal2', 'kseal', 'nozzle', 'shower', 'ball'],
+      ['鏡', 'kagami', 'kagami2'],
+      ['水回り設備交換提案', 'dsuisen', 'bsuisen'],
+      ['化粧台交換提案', 'kesho'],
+      ['便座交換提案', 'benza'],
+    ]),
+    denki: LAY([
+      ['電池・電球交換', 'denchi', 'chokkan', 'led', 'kry'],
+      ['火災警報器交換', 'kasai'],
+      ['スイッチ・コンセント', 'plate', 'cosw', 'cocon', 'acplug'],
+      ['照明交換提案', 'turi', 'base', 'yled', 'mini', 'dl', 'ubase', 'yokuled'],
+      ['換気扇・レンジフード', 'prop', 'bkan', 'tkan', 'tenkan', 'hood', 'hood2'],
+      ['TVドアホン', 'door'],
+      ['エアコン', 'acw', 'acx', 'acx2', 'acx3'],
+    ]),
+    maru: LAY([
+      ['ワックス剥離・処分品', 'wax', 'shobun'],
+      ['交換・補修工事', 'hos', 'amido', 'touch', 'cross2'],
+      ['塗装工事', 'shikii', 'mado3', 'mado4', 'agari'],
+      ['大工工事', 'daiku'],
+      ['フローリング工事', 'floor'],
+      ['シート施工提案', 'sheet'],
+      ['リノッタ', 'renota1', 'renota2', 'rt1', 'rt2', 'rt3'],
+    ]),
+  };
+  const GENRE_OF = {}; Object.keys(GENRE).forEach((t) => GENRE[t].forEach((g) => { if (g && g.id) GENRE_OF[g.id] = t; }));   // 欄の id → タブ
 
   // シートに欄はないが、原状回復の見積で多い行(2026年4月以降・件数の多い順)
   const FREQ = [36, 31, 44, 120, 37, 67, 425, 413, 89, 122, 72, 90, 11];   // 186・188(コスモ)は提案の欄に移した(11/27)。398・62(ダウンライト・浴室照明)も提案の照明の欄へ(12/20)
@@ -353,6 +389,6 @@
   const TEIAN_CATS = new Set(['照明交換提案', '水回り設備交換提案', '化粧台交換提案', '電気工事提案', 'フローリング工事', '便座交換提案', 'シート施工提案', '浴室シート施工提案', 'エアコン交換提案', 'スイッチ・コンセント交換提案']);
   const teianCount = (lines) => lines.filter((l) => TEIAN_IDS.has(String(l.key).split(':')[0]) || TEIAN_CATS.has(l.cat)).length;
 
-  const API = { memoOf, PAINT_NO, PAINT_NAME, isPaint, faceKind, setFaceKind, applyFinish, setFinish, usesPaint, FT_HARIKAE, CEIL_KINDS, CEIL_NO, CEIL_KEEP, ceilKind, ceilKeep, keepList, setCeilKind, floorName, SIDE, MARU, TEIAN, SHUZEN, FREQ, OPT, ALL_GROUPS, keyOf, ROOM_HINT, TEIAN_CATS, HC_KODATE, HC_M2, HC_MEZO, hcM2Kind, isMezo, defBurden, baseMadori, hcItem, waxItem, defaultRooms, blankRoom, buildLines, waiting, totalOf, faceText, teianCount, ROOM_HINT_ALL, FACE4, facesOn, accOn, wallPart, isKashitsu, CROSS_COLOR, isColor, fieldOf, roomGet, roomSet, sumW, upM2, widthCalc, WALL_H };
+  const API = { GENRE, GENRE_OF, memoOf, PAINT_NO, PAINT_NAME, isPaint, faceKind, setFaceKind, applyFinish, setFinish, usesPaint, FT_HARIKAE, CEIL_KINDS, CEIL_NO, CEIL_KEEP, ceilKind, ceilKeep, keepList, setCeilKind, floorName, SIDE, MARU, TEIAN, SHUZEN, FREQ, OPT, ALL_GROUPS, keyOf, ROOM_HINT, TEIAN_CATS, HC_KODATE, HC_M2, HC_MEZO, hcM2Kind, isMezo, defBurden, baseMadori, hcItem, waxItem, defaultRooms, blankRoom, buildLines, waiting, totalOf, faceText, teianCount, ROOM_HINT_ALL, FACE4, facesOn, accOn, wallPart, isKashitsu, CROSS_COLOR, isColor, fieldOf, roomGet, roomSet, sumW, upM2, widthCalc, WALL_H };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.HD = API;
 })(typeof window !== 'undefined' ? window : globalThis);
