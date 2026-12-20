@@ -59,7 +59,7 @@
     hos: 'hanger', plate: 'plate', prop: 'fan', amido: 'net', touch: 'brush', cross2: 'patch',
     shikii: 'sill', mado3: 'mado3', mado4: 'mado4', agari: 'step', daiku: 'hammer',
     renota1: 'roller', renota2: 'roller',
-    turi: 'under', base: 'base', yled: 'ceil', mini: 'mini', dsuisen: 'faucet', bsuisen: 'shower', kesho: 'vanity',
+    turi: 'under', base: 'base', yled: 'ceil', mini: 'mini', dl: 'mini', ubase: 'base', yokuled: 'bulb', dsuisen: 'faucet', bsuisen: 'shower', kesho: 'vanity',
     bkan: 'fan', tkan: 'fan', tenkan: 'fan', door: 'phone', acplug: 'outlet', hood: 'hood',
     floor: 'floor', benza: 'toilet', sheet: 'sheet', acx: 'acx',
     cosw: 'sw', cocon: 'outlet', shucho: 'van',

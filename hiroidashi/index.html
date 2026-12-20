@@ -278,6 +278,18 @@ html:not(.wide) .draft{position:static;max-height:none;border:0;border-top:1.5px
 .st .cnt{width:auto;min-width:44px;padding:0 6px;font-family:var(--hand);font-weight:600;color:var(--pen);font-size:21px;border-style:dashed}
 .pick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 8px;background:var(--paper);border-radius:10px}
 .pick .opt{min-width:44px;padding:4px 8px}
+/* 丸を付けた所のメモ(2026-12-20 「丸つけたところにメモもできるように」)。丸の横に小さい鉛筆 → 押すと、その欄の下に打つ所が出る。
+   打った字は、丸の横に赤い字で出る(紙の丸の横に書き込むのと同じ)。字は、見積の行の摘要に入る。前に打った言葉は、札で押すだけ */
+.mm{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:34px;padding:0 4px;border:0;background:none;color:var(--muted);border-radius:8px;cursor:pointer}
+.mm svg{width:17px;height:17px}
+.mm.has{display:inline-block;max-width:12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:44px;text-align:left;color:var(--pen);font-family:var(--hand);font-weight:600;font-size:14px}
+.mm[aria-expanded="true"]{background:var(--paper)}
+.mmrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 8px;background:var(--paper);border-radius:10px}
+.mmrow .lbl{margin:0;flex:1 1 100%;font-size:12px}
+.mmrow input{flex:1 1 120px;min-width:0;height:44px;border:2px solid var(--pen);border-radius:8px;background:var(--sheet);padding:0 10px;font-size:16px;color:var(--ink)}
+.mmrow .opt{min-height:40px;min-width:0;padding:2px 10px;font-size:14px}
+.edit label.mml{flex:1 1 100%}
+.edit label.mml input{flex:1 1 auto;width:auto;min-width:0;font-size:16px;font-variant-numeric:normal}
 .foot .map{flex:none;min-height:44px;min-width:52px;border:1.5px solid var(--band-ink);border-radius:8px;background:none;color:var(--band-ink);font-size:12px;font-weight:700;padding:2px 6px;line-height:1.25;cursor:pointer}
 .foot .sum{flex:1 1 0;min-width:0}
 .foot .status{display:block;font-size:11px;font-weight:700;background:none;padding:0;border-radius:0;color:#cfd6dc;white-space:normal}
@@ -332,6 +344,7 @@ html.dockR .dbar .ovtabs{flex:1 1 100%;order:3}
 .fuda .fv button{background:#fff;min-width:56px;min-height:42px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;color:#47515a;padding:2px 4px}
 .fuda .fv button b{font-size:15px;color:#1d2226}
 .fuda .fv button b.z{color:#a9b2b9;font-weight:400}
+.fuda .fv button b.kp,.fuda .fx .fv button b.kp{color:#8a939b}
 .fuda .fv button.cur{background:#e4f0ff;box-shadow:inset 0 0 0 2px #1a6fd6}
 .fuda.sel{border-color:#c7281e;box-shadow:0 0 0 3px rgba(199,40,30,.28)}
 /* ひらいたピン = 図面の部屋(北が上・西が左・東が右・南が下)。マス目にしない・色と線を少なく(2026-12-17 「UIが電卓みたいでださいなあ」「もうちょっとスマートなデザインにできないかなあ？」)。
@@ -364,6 +377,8 @@ html.dockR .dbar .ovtabs{flex:1 1 100%;order:3}
 .fuda .fk button{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 9px;border-radius:16px;background:#f1f3f5;font-size:12px;font-weight:500;color:#374151;white-space:nowrap}
 .fuda .fk button.on{background:var(--kc,#1f2937);color:var(--kt,#fff);font-weight:700}
 .fuda .fk button.x{padding:0 4px;background:none;font-size:11px;color:#9aa3ab}
+.fuda .fk .br{flex:0 0 100%;height:0}
+.fuda .fk .nk{font-size:11px;color:#9aa3ab;margin-right:2px}
 /* 今の欄の負担(家主・入居者)。工事の札の下に、2つ並びの切り替え。入居者の時だけ赤い字 */
 .fuda .fb{display:flex;gap:2px;margin:-5px 12px 12px;padding:2px;border-radius:10px;background:#f1f3f5}
 .fuda .fb button{flex:1 1 0;display:flex;align-items:center;justify-content:center;min-height:30px;padding:0 4px;border-radius:8px;font-size:12px;font-weight:500;color:#6b7280;white-space:nowrap;text-align:center}
@@ -462,6 +477,9 @@ html.dockR #toast{left:calc((100vw - var(--dockW,0px)) / 2)}
 .dense .row.o .st button{width:34px;height:34px}
 .dense .row.o .st .cnt{min-width:34px;font-size:19px}
 .dense .row.o .qin input{height:34px;width:64px;font-size:18px}
+.dense .row.o .mm{min-height:36px;min-width:26px;padding:0 2px}
+.dense .row.o .mm.has{line-height:36px;padding:0 3px}
+.dense .row.o>.mmrow{flex:1 1 100%;margin:0 0 4px}
 /* 下書きの行: 1行に 名前・金額・負担・消す を並べる */
 .dense .dhead{padding:5px 10px}
 .dense .ln{grid-template-columns:minmax(0,1fr) auto 36px;align-items:center}
@@ -502,6 +520,9 @@ html.big .room>button.gf small{font-size:11px}
 .room>button.gt b{font-size:12px;font-weight:inherit}
 .room>button.gt small{font-size:11px}
 .room>button.gt.on{border:2px solid var(--pen);color:var(--ink);font-weight:700}
+.room>button.gt.keep{color:var(--muted);font-weight:700}   /* 工事なし(㎡だけ控える): 赤い枠にしない。灰色の点線 */
+.room>button.gt.keep+.gc>.gq{color:var(--muted)}   /* 控えるだけの㎡は灰色(見積に入る数は赤) */
+.keeps span{display:inline-block;margin:0 10px 2px 0;color:var(--muted)}
 .room>button.gr.on{border:2px solid var(--pen);color:var(--ink);font-weight:700}
 .room>button.gr.k{border:2px solid var(--pen);background:var(--ngbg);color:var(--pen);font-weight:700}
 .ghead .hx{display:none}
@@ -515,6 +536,7 @@ html.big .room,html.big .ghead{grid-template-columns:minmax(100px,1.3fr) minmax(
 html.big .ghead .c2{grid-column:span 2}
 html.big .room>button.gt{grid-row:auto;grid-column:auto;display:block;height:52px;padding:0 1px;border:2px solid var(--optline);white-space:normal}
 html.big .room>button.gt.on{border:2.5px solid var(--pen)}
+html.big .room>button.gt.keep{border:2px dashed var(--muted)}
 html.big .room>button.gt .pre{display:none}
 html.big .room>button.gt b{display:block;font-size:12.5px;line-height:1.3}
 html.big .room>button.gt small{display:block;font-size:11px;line-height:1.2;font-weight:400}
@@ -631,8 +653,8 @@ html.dockR #memoChip{left:calc((100vw - var(--dockW,0px)) / 2)}
 <div class="ov" id="planOv" hidden></div>
 <div class="ov" id="memoOv" hidden></div>
 <div id="memoChip" role="status" hidden></div>
-<script src="sheet.js?v=16"></script>
-<script src="icons.js?v=4"></script>
+<script src="sheet.js?v=18"></script>
+<script src="icons.js?v=5"></script>
 <script>
 'use strict';
 // ---- 設定 ------------------------------------------------------------------------------------
@@ -1020,10 +1042,46 @@ function renderBanner() { const el = $('banner'); if (el) el.innerHTML = bannerH
 
 // ---- 画面: 拾い出し ---------------------------------------------------------------------------
 function chips(act, name, vals, on) { return vals.map((v) => `<button class="opt ${on(v) ? 'on' : ''}" data-act="${act}" data-n="${esc(name)}" data-v="${esc(v)}" aria-pressed="${!!on(v)}">${esc(v)}</button>`).join(''); }
+// ---- 丸を付けた所のメモ(doc.sel[鍵].memo)。行の摘要に入る(sheet.js の buildLines) ----
+const MM_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4.2L16.2 4.6a1.6 1.6 0 0 1 2.3 0l.9.9a1.6 1.6 0 0 1 0 2.3L8.2 19z"/><path d="M14.5 6.3l3.2 3.2"/></svg>';
+const mmLabel = (k) => { const o = HD.OPT[k]; return o ? `${o.group} ${o.l}` : lineOf(k) || 'この行'; };
+const mmBtn = (k) => { const m = HD.memoOf(R.doc.sel[k]); return `<button type="button" class="mm${m ? ' has' : ''}" data-act="mmOpen" data-k="${esc(k)}" aria-expanded="${UI.mm === k}" aria-label="${esc(mmLabel(k))}のメモ${m ? ': ' + esc(m) : 'を書く'}" title="メモ(見積の行の摘要に入ります)">${m ? esc(m) : MM_ICON}</button>`; };
+// 前に打った言葉(この端末に覚える)。同じ欄で使った言葉を先に。今のメモにもう入っている言葉は出さない
+const MMW_KEY = 'hd_mm_words';
+const mmSplit = (m) => String(m || '').split(/[\s、,・]+/).filter(Boolean);
+function mmHist() { try { const a = JSON.parse(localStorage.getItem(MMW_KEY) || '[]'); return Array.isArray(a) ? a.filter((x) => x && typeof x.w === 'string') : []; } catch (_) { return []; } }
+function mmWords(k) { const gid = String(k).split(':')[0], a = mmHist(), has = mmSplit(HD.memoOf(R.doc.sel[k])); const mine = (x) => Array.isArray(x.g) && x.g.includes(gid); return [...a.filter(mine), ...a.filter((x) => !mine(x))].map((x) => x.w).filter((w) => !has.includes(w)).slice(0, 8); }
+function mmLearn(k) {
+  const m = HD.memoOf(R && R.doc.sel[k]); if (!m || UI.mmSeen === k + '|' + m) return; UI.mmSeen = k + '|' + m;
+  const gid = String(k).split(':')[0], a = mmHist(), now = Date.now();
+  mmSplit(m).filter((w) => w.length <= 20 && !/^[\d.]+$/.test(w)).forEach((w) => { let e = a.find((x) => x.w === w); if (!e) { e = { w, g: [], n: 0 }; a.push(e); } e.n = (e.n || 0) + 1; e.t = now; if (!Array.isArray(e.g)) e.g = []; if (!e.g.includes(gid)) e.g.push(gid); });
+  a.sort((x, y) => (y.t || 0) - (x.t || 0)); try { localStorage.setItem(MMW_KEY, JSON.stringify(a.slice(0, 60))); } catch (_) {}
+}
+function mmRowHtml(k) {
+  const m = HD.memoOf(R.doc.sel[k]);
+  return `<div class="mmrow"><label class="lbl" for="mmIn">${esc(mmLabel(k))} のメモ</label><input id="mmIn" type="text" data-mm="${esc(k)}" value="${esc(m)}" placeholder="型・場所・気づいた事" autocomplete="off" enterkeyhint="done" maxlength="80">${mmWords(k).map((w) => `<button type="button" class="opt" data-act="mmWord" data-k="${esc(k)}" data-v="${esc(w)}">${esc(w)}</button>`).join('')}<button type="button" class="btn small" data-act="mmDone">閉じる</button></div>`;
+}
+// 丸の横の字を、打った字に合わせる(画面を作り直さない = 打っている欄から出ない)
+function mmPaint(k) { const b = document.querySelector(`.mm[data-k="${cssv(k)}"]`); if (!b) return; const m = HD.memoOf(R.doc.sel[k]); b.classList.toggle('has', !!m); if (m) b.textContent = m; else b.innerHTML = MM_ICON; b.setAttribute('aria-label', `${mmLabel(k)}のメモ${m ? ': ' + m : 'を書く'}`); }
+function mmSet(t) {   // 打った(丸の下の欄・見積もりの行の中の欄)
+  const k = t.dataset.mm, v = R.doc.sel[k]; if (!v) return;
+  if (t.value.trim()) v.memo = t.value; else delete v.memo;
+  changed(); document.querySelectorAll('input[data-mm]').forEach((el) => { if (el !== t && el.dataset.mm === k) el.value = t.value; });
+  if (!t.closest('.edit')) renderDraftOnly();   // 見積もりの行の中で打っている時は、その行を作り直さない(欄から出てしまう)。離れた時に作り直す
+  mmPaint(k);
+}
+function mmEnd(k) {   // 打ち終わり: 前後の空白をつめ、言葉を覚える
+  const v = R && R.doc.sel[k]; if (!v) return; const m = HD.memoOf(v);
+  if (m ? v.memo !== m : v.memo != null) { if (m) v.memo = m; else delete v.memo; changed(); }
+  mmLearn(k);
+}
+// 丸を外した時にメモを控え、同じ所にもう一度丸を付けたら戻す(押し間違いで、打った字を無くさない)。この下書きを開いている間だけ
+function mmStash(k) { const m = HD.memoOf(R.doc.sel[k]); if (m) { if (!UI.mmOld || UI.mmOld.id !== R.id) UI.mmOld = { id: R.id, m: {} }; UI.mmOld.m[k] = m; } if (UI.mm === k) UI.mm = null; }
+function mmBack(k) { const o = UI.mmOld; if (!o || o.id !== R.id || !o.m[k]) return {}; const m = o.m[k]; delete o.m[k]; return { memo: m }; }
 function optRow(g) {
   if (g.band) return `<div class="band">${esc(g.band)}</div>`;
   if (g.tag) { const cur = R.doc.tags[g.id] || []; return `<div class="row o"><div class="lbl">${esc(g.t)}<span class="note"> (メモ)</span></div><div class="opts">${chips('tag', g.id, g.vals, (v) => cur.includes(v))}</div></div>`; }
-  const by = byNo(R.doc.priceCol); let pick = '';
+  const by = byNo(R.doc.priceCol); let pick = '', memo = '';
   const body = g.opts.map((o) => {
     const k = HD.keyOf(g, o); const on = R.doc.sel[k];
     const nm = o.name || (typeof o.no === 'number' && by[o.no] ? by[o.no].name : '');
@@ -1031,18 +1089,19 @@ function optRow(g) {
     const st = (on && g.c) ? `<span class="st">${g.ura ? '<i class="sl">表</i>' : ''}<button data-act="dec" data-k="${esc(k)}" aria-label="${esc(g.t + o.l)}を減らす">−</button><button class="cnt" data-act="pick" data-k="${esc(k)}" aria-expanded="${UI.pick === k}" aria-label="${esc(g.t + o.l)}の数 ${esc(on.qty)}。押すと数を選べます">${esc(on.qty)}</button><button data-act="inc" data-k="${esc(k)}" aria-label="${esc(g.t + o.l)}を増やす">＋</button>${g.ura ? `<i class="sl">裏</i><button data-act="decU" data-k="${esc(k)}" aria-label="${esc(g.t + o.l)}の裏を減らす">−</button><b>${Number(on.ura) || 0}</b><button data-act="incU" data-k="${esc(k)}" aria-label="${esc(g.t + o.l)}の裏を増やす">＋</button>` : ''}</span>` : '';
     if (on && g.c && UI.pick === k) pick = `<div class="pick"><span class="lbl">${esc(o.l)} の数</span>${Array.from({ length: g.nums || 6 }, (_, i) => i + 1).map((n) => `<button class="opt ${Number(on.qty) === n ? 'on' : ''}" data-act="setQty" data-k="${esc(k)}" data-v="${n}">${n}</button>`).join('')}<label class="qin"><input type="number" inputmode="numeric" min="1" step="1" value="${Number(on.qty) > (g.nums || 6) ? esc(on.qty) : ''}" data-cnt="${esc(k)}" aria-label="${esc(g.t + o.l)}の数(${(g.nums || 6) + 1}以上)" placeholder="${(g.nums || 6) + 1}〜"></label></div>`;
     const qin = (on && o.qtyIn) ? `<label class="qin"><input type="number" inputmode="decimal" min="0" step="0.5" value="${esc(on.qty)}" data-selqty="${esc(k)}" aria-label="${esc(g.t + ' ' + o.l)}(${esc(o.qtyIn)})" placeholder="?">${esc(o.qtyIn)}</label>` : '';
-    return `<span class="optw"><button class="opt ${on ? 'on' : ''}" data-act="opt" data-k="${esc(k)}" aria-pressed="${!!on}" title="${esc(nm)}">${esc(o.l)}</button>${st}${qin}</span>`;
+    if (on && UI.mm === k) memo = mmRowHtml(k);
+    return `<span class="optw"><button class="opt ${on ? 'on' : ''}" data-act="opt" data-k="${esc(k)}" aria-pressed="${!!on}" title="${esc(nm)}">${esc(o.l)}</button>${st}${qin}${on ? mmBtn(k) : ''}</span>`;
   }).join('');
   const ic = (window.HD_ICONS && HD_ICONS.html(g.id)) || '';   // 絵の印(icons.js)。何の欄かを、字を読まなくても分かるように
   // 襖: 契約書の特約で入居者負担の時は、表の行を入居者に(裏は反り止めなので家主のまま)
   const tk = (g.tokuyaku && g.opts.some((o) => R.doc.sel[HD.keyOf(g, o)])) ? `<button class="opt sm ${(R.doc.tk || {})[g.id] ? 'on' : ''}" data-act="tk" data-n="${esc(g.id)}" aria-pressed="${!!(R.doc.tk || {})[g.id]}" title="契約書の特約で入居者負担の時。表の行を入居者にします">特約(表は入居者)</button>` : '';
-  return `<div class="row o${ic ? ' g' : ''}">${ic ? `<span class="ic">${ic}</span>` : ''}<div class="lbl">${esc(g.t)}</div><div class="opts">${body}${tk}</div>${pick}</div>`;
+  return `<div class="row o${ic ? ' g' : ''}">${ic ? `<span class="ic">${ic}</span>` : ''}<div class="lbl">${esc(g.t)}</div><div class="opts">${body}${tk}</div>${pick}${memo}</div>`;
 }
 const needFloorQty = (r) => !!r.floor && !(r.floor === 'CF' && (r.name === 'トイレ' || r.name === '洗面所'));   // sheet.js の waiting と同じ
 function roomSum(r) {
   const a = []; if (+r.wall) a.push('壁' + r.wall);
   HD.facesOn(r).forEach((f) => a.push(f + (+((r.fq || {})[f]) > 0 ? r.fq[f] : '?')));
-  if (+r.ceil) a.push('天' + r.ceil);
+  if (+r.ceil) a.push('天' + (ceilKeepNum(r) || r.ceil));
   if (+r.acc) a.push('ア' + r.acc); else if ((r.fs || []).includes('ア')) a.push('ア?');
   if (r.floor) a.push(HD.floorName(r.floor) + (+r.floorQty > 0 ? r.floorQty : (needFloorQty(r) ? ' ㎡?' : '')));
   if (+r.haba) a.push('巾' + r.haba); if (r.miki) a.push(r.miki);
@@ -1121,11 +1180,15 @@ function miniCompass(fs) {
   return `<svg class="mc" viewBox="0 0 24 24" aria-hidden="true">${Object.keys(MC_ARC).map((f) => `<path d="${MC_ARC[f]}" class="ar ${!fs.length || fs.includes(f) ? 'on' : ''}"/>`).join('')}<path class="nd" d="M12 6.6L14.1 12H9.9z"/><path class="sd" d="M12 17.4L9.9 12H14.1z"/></svg>`;
 }
 // 天井の工事。行の中で選ぶ(2026-11-29 山田「天井はクロカラとジプトン塗装とかも行で完結できるように」)。押すたびに クロス貼替 → クロカラ → ジプトン塗装 → ジプトン貼替 と替わる。クロスカラーリングの字は「クロカラ」の1段(山田「クロカラでいいよ」)。決まりは sheet.js の CEIL_NO
-const CEIL_LBL = { 'クロス貼替': ['クロス', '貼替'], 'クロカラ': ['クロカラ', ''], '塗装': ['塗装', ''], 'ジプトン塗装': ['ジプトン', '塗装'], 'ジプトン貼替': ['ジプトン', '貼替'] };
-const CEIL_FULL = { 'クロス貼替': 'クロス貼替', 'クロカラ': 'クロスカラーリング(張替えずに塗る)', '塗装': '塗装(塗装仕上げの天井を塗り直す)', 'ジプトン塗装': 'ジプトン塗装', 'ジプトン貼替': 'ジプトンの天井にクロス貼替(パテ処理共)' };
+const CEIL_LBL = { 'クロス貼替': ['クロス', '貼替'], 'クロカラ': ['クロカラ', ''], '塗装': ['塗装', ''], 'ジプトン塗装': ['ジプトン', '塗装'], 'ジプトン貼替': ['ジプトン', '貼替'], 'ラミ天なし': ['ラミ天', 'なし'], 'ジプトンなし': ['ジプトン', 'なし'] };
+const CEIL_FULL = { 'クロス貼替': 'クロス貼替', 'クロカラ': 'クロスカラーリング(張替えずに塗る)', '塗装': '塗装(塗装仕上げの天井を塗り直す)', 'ジプトン塗装': 'ジプトン塗装', 'ジプトン貼替': 'ジプトンの天井にクロス貼替(パテ処理共)', 'ラミ天なし': 'ラミ天・工事なし(㎡だけ控える。見積の行にはなりません)', 'ジプトンなし': 'ジプトン・工事なし(㎡だけ控える。見積の行にはなりません)' };
+// 工事なしの天井(2026-12-20 社長「何もしないけど㎡数だけは拾っておきたい」): ㎡は控えるだけ。見た目は灰色・数は (10) とかっこ付きで出す
+const ceilKeepNum = (r) => (HD.ceilKeep(r) && +r.ceil > 0) ? '(' + r.ceil + ')' : '';
+const keepText = (k) => `${k.room} ${k.part} ${k.kind} ${k.qty}${k.unit}`;
+function keepHtml(doc) { const K = HD.keepList(doc || R.doc); return K.length ? `<div class="row keeps"><div class="lbl">工事なし(㎡だけ控え・見積の行にはなりません)</div><div>${K.map((k) => `<span>${esc(keepText(k))}</span>`).join('')}</div></div>` : ''; }
 function ceilBtn(r, i) {
   const k = HD.ceilKind(r); const l = CEIL_LBL[k];
-  return `<button type="button" class="gt ${k === 'クロス貼替' ? '' : 'on'}" data-act="ceilCycle" data-i="${i}" data-k="${k}" aria-label="${esc(r.name)}の天井: ${CEIL_FULL[k]}。押すと ${HD.CEIL_KINDS.join('・')} と替わります" title="${CEIL_FULL[k]}"><i class="pre" aria-hidden="true">天井</i><b>${l[0]}</b>${l[1] ? `<small>${l[1]}</small>` : ''}</button>`;
+  return `<button type="button" class="gt ${HD.CEIL_KEEP[k] ? 'keep' : k === 'クロス貼替' ? '' : 'on'}" data-act="ceilCycle" data-i="${i}" data-k="${k}" aria-label="${esc(r.name)}の天井: ${CEIL_FULL[k]}。押すと ${HD.CEIL_KINDS.join('・')} と替わります" title="${CEIL_FULL[k]}"><i class="pre" aria-hidden="true">天井</i><b>${l[0]}</b>${l[1] ? `<small>${l[1]}</small>` : ''}</button>`;
 }
 // 行の右の「入・オ」(入居者・オーナー)と「原因」(2026-11-29 山田「入・オ、原因も選べるように」)
 // 入・オは、その部屋のクロスの行(壁・天井・1面ずつ・アクセント)ぜんぶに効く。1面だけ・天井だけ入居者にするのは、部屋名を押して開く細かい指定で
@@ -1271,7 +1334,8 @@ function lineHtml(l) {
     <label>部屋<input data-line="${esc(l.key)}" data-prop="room" value="${esc(l.room)}" list="roomList"></label>
     ${roomLine ? '' : `<label>数量<input type="number" inputmode="decimal" value="${esc(l.qty)}" data-line="${esc(l.key)}" data-prop="qty"></label>`}
     <label>単価<input type="number" inputmode="numeric" value="${esc(l.price)}" data-line="${esc(l.key)}" data-prop="price"></label>
-    <button class="btn small" data-act="delLine" data-k="${esc(l.key)}">消す</button></div>` : ''}</div>`;
+    <button class="btn small" data-act="delLine" data-k="${esc(l.key)}">消す</button>
+    ${R.doc.sel[l.key] ? `<label class="mml">メモ<input type="text" data-mm="${esc(l.key)}" value="${esc(HD.memoOf(R.doc.sel[l.key]))}" placeholder="型・場所・気づいた事(摘要に入ります)" autocomplete="off" enterkeyhint="done" maxlength="80"></label>` : ''}</div>` : ''}</div>`;
 }
 // 「台帳に登録する」を押した時に、まだ見積につないでいなければ聞く札(候補から選ぶ/無ければ新しく作る/下書きだけ保存)
 function regAskHtml() {
@@ -1294,13 +1358,14 @@ function draftHtml() {
   ${W.length ? `<div class="warn ng"><div><b>㎡が空で、見積の行になっていません:</b> ${esc(wText)}</div><div class="opts"><button class="btn small" data-act="waitFix">㎡を入れる</button></div></div>` : ''}
   ${L.map(lineHtml).join('') || '<div class="row note">まだ行がありません。「内装工事」や「清掃・補修」の欄を押してください。</div>'}
   <div class="total"><span>合計(税別)</span><span class="amt">${yen(total)}</span></div>
+  ${keepHtml()}
   ${tags.length || R.doc.memo ? `<div class="row"><div class="lbl">メモ</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc([...tags, R.doc.memo].filter(Boolean).join('\n'))}</div></div>` : ''}
   ${planMarkCount() ? `<div class="row"><div class="lbl">間取図の書き込み</div><div><button class="btn small" data-act="planOpen">書き込みを見る(${planMarkCount()})</button></div></div>` : ''}
   ${delCount ? `<div class="row"><button class="btn small" data-act="restoreDel">消した行を戻す(${delCount}行)</button></div>` : ''}
   ${(UI.askWait && W.length) ? `<div class="warn ng" role="alert"><div><b>㎡が空の所があります(${esc(wText)})。</b> このままだと見積の行になりません。</div><div class="opts"><button class="btn small" data-act="waitFix" id="waitAsk">㎡を入れる</button><button class="btn small" data-act="waitAnyway">このまま終える</button></div></div>` : ''}
   ${(UI.askTeian && !HD.teianCount(L)) ? `<div class="warn" role="alert"><div><b>${(R.doc.timing && R.doc.timing.teianSeenAt) ? '提案は0件です。' : '提案のタブをまだ開いていません。'}</b> このまま終えますか？</div><div class="opts"><button class="btn small" data-act="sendGoTeian">提案を見る</button><button class="btn small" data-act="sendAnyway">このまま終える</button></div></div>` : ''}
   ${regAskHtml()}
-  <div class="row" style="border:0"><p class="note" style="margin:0">本番の単価は、見積に入れるときに見積アプリで引き直します。負担は、行の「入居者・オーナー」で替えられます。行を押すと、部屋・数量・単価を直せます。</p><div class="opts"><button class="btn pri" data-act="send" id="sendBtn">台帳に登録する</button><button class="btn small" data-act="copy">文字でコピー</button></div></div>`;
+  <div class="row" style="border:0"><p class="note" style="margin:0">本番の単価は、見積に入れるときに見積アプリで引き直します。負担は、行の「入居者・オーナー」で替えられます。行を押すと、部屋・数量・単価・メモを直せます。</p><div class="opts"><button class="btn pri" data-act="send" id="sendBtn">台帳に登録する</button><button class="btn small" data-act="copy">文字でコピー</button></div></div>`;
 }
 function footHtml() {
   const L = currentLines(); const W = HD.waiting(R.doc); const [sc, st] = statusInfo();
@@ -2081,7 +2146,7 @@ const fudaOne = (r) => !!r.floor && !needFloorQty(r);   // 床が1式の部屋(�
 // 壁の数は、全面の合計で出す(2026-12-17 「各方面のクロス数量いれると壁が増えていく(ようは全面数値) 壁でだけいれると勝手に全面になる」): 面ごとの数 + 分けていない面の分(壁の欄)。面の数が無い時は、壁の欄そのまま
 const fudaWallAll = (r) => { const fs = HD.facesOn(r).map((f) => +fudaVal(r, 'fq:' + f) || 0).filter(Boolean); if (!fs.length) return fudaVal(r, 'wall'); return String(Math.round(fs.reduce((a, b) => a + b, +fudaVal(r, 'wall') || 0) * 100) / 100); };
 const fudaShow = (r, f) => f === 'wall' ? fudaWallAll(r) : fudaVal(r, f);
-const fudaMain = (r) => FUDA_F.map((f) => (f === 'floorQty' && fudaOne(r)) ? '床1式' : (fudaShow(r, f) ? FUDA_L[f] + fudaShow(r, f) : '')).filter(Boolean);
+const fudaMain = (r) => FUDA_F.map((f) => (f === 'floorQty' && fudaOne(r)) ? '床1式' : (fudaShow(r, f) ? FUDA_L[f] + ((f === 'ceil' && ceilKeepNum(r)) || fudaShow(r, f)) : '')).filter(Boolean);   // 工事なしの天井は 天(10)
 // ひらいたピンは、部屋をひらいた形(2026-12-17 「ぴんを間取りのかたちで拡張して東西南北面 それぞれ数字を入れられるといいのかも ピンで貼替とか塗装とかクロカラとかも指定できたり」)
 //   まわりの 北・西・東・南 = 壁の1面ずつ(押すと、その面だけ別の行になって、㎡を打てる。細かい指定の絵と同じ中身)。真ん中 = 壁・天・床・巾。下 = 今の欄の工事
 const FUDA_D = [['北', 'n'], ['西', 'w'], ['東', 'e'], ['南', 's']];
@@ -2090,15 +2155,17 @@ const fudaParts = (r) => fudaMain(r).concat(fudaFaces(r));
 const fudaSum = (r) => fudaParts(r).join(' ');
 const fudaSumHtml = (r) => { const a = fudaMain(r), fc = fudaFaces(r), m = a.length > 2 ? esc(a.slice(0, 2).join(' ')) + '<br>' + esc(a.slice(2).join(' ')) : esc(a.join(' ')); return m + (fc.length ? (m ? '<br>' : '') + esc(fc.join(' ')) : ''); };   // 3つ以上は2段(札の幅を広げない)。面ごとの数は、その下の段
 const fudaFaceOf = (f) => f === 'wall' ? '全' : f === 'ceil' ? '天' : /^fq:/.test(f || '') ? f.slice(3) : '';   // 欄の名前 → 面(全・天・東西南北)。床・巾木は ''
-const FUDA_KC = { '': ['#d7dce1', '#111827'], '貼替': ['#1f2937', '#fff'], 'クロス貼替': ['#1f2937', '#fff'], 'クロカラ': ['#16a34a', '#fff'], '塗装': ['#f59e0b', '#1f2937'], 'ジプトン塗装': ['#64748b', '#fff'], 'ジプトン貼替': ['#64748b', '#fff'] };   // 工事ごとの色 [壁の線・選んだ札の地, 選んだ札の字]。'' = まだ無い
+const FUDA_KC = { '': ['#d7dce1', '#111827'], '貼替': ['#1f2937', '#fff'], 'クロス貼替': ['#1f2937', '#fff'], 'クロカラ': ['#16a34a', '#fff'], '塗装': ['#f59e0b', '#1f2937'], 'ジプトン塗装': ['#64748b', '#fff'], 'ジプトン貼替': ['#64748b', '#fff'], 'ラミ天なし': ['#b8bec5', '#1f2937'], 'ジプトンなし': ['#b8bec5', '#1f2937'] };   // 工事ごとの色 [壁の線・選んだ札の地, 選んだ札の字]。'' = まだ無い
 function fudaBurdenHtml(r, i, cur) {   // 今の欄(壁・壁の1面・天井)の負担を選ぶ: 家主・入居者(2026-12-17 「面ごとに入居者過失か家主か」。細かい指定の「入居者の過失」と同じ印)
-  const f = fudaFaceOf(cur); if (!f) return ''; const b = HD.isKashitsu(r, f) ? '入居者' : '家主';
+  const f = fudaFaceOf(cur); if (!f) return ''; if (f === '天' && HD.ceilKeep(r)) return '';   // 工事なしの天井は行にならないので、負担は選ばない
+  const b = HD.isKashitsu(r, f) ? '入居者' : '家主';
   return `<div class="fb" role="group" aria-label="${esc(r.name)}の${f === '天' ? '天井' : f === '全' ? '壁' : '壁 ' + f + '面'}の負担">${BD_ORD.map((v) => `<button type="button" class="${b === v ? 'on' : ''}" data-act="pinBurden" data-i="${i}" data-v="${f}" data-b="${v}" aria-pressed="${b === v}">${BD_L[v]}</button>`).join('')}</div>`;
 }
 function fudaKindHtml(r, i, cur) {   // 今の欄の工事を選ぶ札(壁・壁の1面 = 貼替・クロカラ・塗装 / 天井 = ジプトンも)。選んだ札は、その工事の色。1面ずつの欄には「外す」も
   const f = fudaFaceOf(cur); if (!f) return '';
   const b = (k, lbl, on) => { const c = FUDA_KC[k] || FUDA_KC['貼替']; return `<button type="button" class="${on ? 'on' : ''}"${on ? ` style="--kc:${c[0]};--kt:${c[1]}"` : ''} data-act="pinKind" data-i="${i}" data-v="${f}" data-k="${esc(k)}" aria-pressed="${on}">${esc(lbl)}</button>`; };
-  if (f === '天') { const ck = HD.ceilKind(r); return `<div class="fk" role="group" aria-label="${esc(r.name)}の天井の工事">${HD.CEIL_KINDS.map((k) => b(k, k === 'クロス貼替' ? '貼替' : k, ck === k)).join('')}</div>`; }
+  if (f === '天') { const ck = HD.ceilKind(r), W = HD.CEIL_KINDS.filter((k) => !HD.CEIL_KEEP[k]), N = HD.CEIL_KINDS.filter((k) => HD.CEIL_KEEP[k]);   // 工事なし(㎡だけ)は、段を分けて出す
+    return `<div class="fk" role="group" aria-label="${esc(r.name)}の天井の工事">${W.map((k) => b(k, k === 'クロス貼替' ? '貼替' : k, ck === k)).join('')}<i class="br" aria-hidden="true"></i><span class="nk">工事なし</span>${N.map((k) => b(k, HD.CEIL_KEEP[k], ck === k)).join('')}</div>`; }
   const fk = HD.faceKind(r, f);
   return `<div class="fk" role="group" aria-label="${esc(r.name)}の壁${f === '全' ? '' : ' ' + f + '面'}の工事">${['貼替', 'クロカラ', '塗装'].map((k) => b(k, k, fk === k)).join('')}${f === '全' ? '' : `<button type="button" class="x" data-act="faceOff" data-i="${i}" data-v="${f}" aria-label="${f}面を別の行にするのをやめる">外す</button>`}</div>`;
 }
@@ -2108,7 +2175,7 @@ function fudaHtml(r, i) {
   const kindOf = (f) => f === '天' ? HD.ceilKind(r) : HD.faceKind(r, f);
   const dot = (f) => { const k = kindOf(f); return (k === '貼替' || k === 'クロス貼替') ? '' : `<i class="kd" style="background:${(FUDA_KC[k] || FUDA_KC['貼替'])[0]}" title="${esc(k)}"></i>`; };   // 貼替でない時だけ、工事の色の点
   const bm = (f) => HD.isKashitsu(r, f) ? '<i class="bm" title="入居者の負担">入</i>' : '';   // 入居者の負担の面だけ、小さい赤い字
-  const cell = (f) => { const v = (f === 'floorQty' && fudaOne(r)) ? '1式' : fudaShow(r, f); const lbl = (f === 'floorQty' && r.floor) ? floorKind(r.floor) : FUDA_L[f]; const ff = fudaFaceOf(f), kd = on && ff && fudaVal(r, f); return `<button type="button" class="${cur === f ? 'cur' : ''}${kd ? tint(ff) : ''}" data-act="fuda" data-i="${i}" data-f="${f}" aria-label="${esc(r.name)}の${FUDA_L[f]}"><span>${esc(lbl)}${kd ? dot(ff) + bm(ff) : ''}</span><b class="${v ? '' : 'z'}">${v ? esc(v) : '－'}</b></button>`; };
+  const cell = (f) => { const v = (f === 'floorQty' && fudaOne(r)) ? '1式' : fudaShow(r, f); const lbl = (f === 'floorQty' && r.floor) ? floorKind(r.floor) : FUDA_L[f]; const ff = fudaFaceOf(f), kd = on && ff && fudaVal(r, f); return `<button type="button" class="${cur === f ? 'cur' : ''}${kd ? tint(ff) : ''}" data-act="fuda" data-i="${i}" data-f="${f}" aria-label="${esc(r.name)}の${FUDA_L[f]}"><span>${esc(lbl)}${kd ? dot(ff) + bm(ff) : ''}</span><b class="${v ? (f === 'ceil' && HD.ceilKeep(r) ? 'kp' : '') : 'z'}">${v ? esc(v) : '－'}</b></button>`; };   // 工事なしの天井の数は灰色(kp)
   const fv = `<div class="fv">${FUDA_F.map(cell).join('')}</div>`;
   let body = fv, cap = '';
   if (on) {   // ひらいた形。壁の線の色 = その面の工事(分けていない面は、壁の欄に数がある時だけ、壁の工事の色)。今の欄がかかる壁の線は、青くにじませる
@@ -2560,8 +2627,8 @@ function memoApply() {
       if (r.ceilWork) HD.setCeilKind(m, r.ceilWork);
       if (r.io) IO_ALL.forEach((f) => setKashitsu(doc, m, f, r.io === '入'));   // シートの行の「入・オ」を押したのと同じ(その部屋のクロスの行ぜんぶ)
     }
-    else if (r.t === 'pick') { doc.sel[r.key] = { qty: !r.cnt ? 1 : r.str ? String(r.qty || 1) : Math.max(1, Math.round(r.qty || 1)) }; bdSet(r); }
-    else if (r.t === 'cat') { doc.sel[r.key] = { qty: r.qty || 1 }; bdSet(r); }
+    else if (r.t === 'pick') { const mm = HD.memoOf(doc.sel[r.key]); doc.sel[r.key] = Object.assign({ qty: !r.cnt ? 1 : r.str ? String(r.qty || 1) : Math.max(1, Math.round(r.qty || 1)) }, mm ? { memo: mm } : {}); bdSet(r); }   // 丸に付けてあったメモは残す
+    else if (r.t === 'cat') { const mm = HD.memoOf(doc.sel[r.key]); doc.sel[r.key] = Object.assign({ qty: r.qty || 1 }, mm ? { memo: mm } : {}); bdSet(r); }
     else if (r.t === 'free') doc.free.push(Object.assign({ id: 'f:' + rid('', 4), name: r.name, qty: r.qty || 1, unit: r.unit || '式', price: 0 }, r.room ? { room: r.room } : {}, r.specs ? { specs: r.specs } : {}, r.bd !== r.bd0 ? { burden: r.bd } : {}));
     else if (r.t === 'note') doc.memo = [doc.memo, r.notes.join('\n')].filter(Boolean).join('\n');
   });
@@ -2582,10 +2649,10 @@ function act(el) {
   const a = el.dataset.act, d = el.dataset; const doc = R && R.doc; let focus = null, dirty = true, say = '', sayKey = null;
   const room = d.i != null ? doc.rooms[+d.i] : (d.n != null && /^\d+$/.test(d.n) ? doc.rooms[+d.n] : null);
   switch (a) {
-    case 'tab': UI.tab = d.v; UI.band = 0; jumpPick = null; dirty = false; if (d.v === 'teian') { const t = doc.timing || (doc.timing = {}); if (!t.teianSeenAt) { t.teianSeenAt = new Date().toISOString(); persistSoon(); } } focus = `.tabs [data-v="${d.v}"]`; rerender(focus); toPanelTop(); return;
-    case 'opt': { const o = HD.OPT[d.k] || {}; if (doc.sel[d.k]) { const l = lineOf(d.k); delete doc.sel[d.k]; if (UI.pick === d.k) UI.pick = null; say = l ? l + ' を外しました' : ''; } else { doc.sel[d.k] = { qty: o.qtyIn ? '' : 1 }; sayKey = d.k; } focus = (o.qtyIn && doc.sel[d.k]) ? `[data-selqty="${cssv(d.k)}"]` : `.opt[data-k="${cssv(d.k)}"]`; break; }
+    case 'tab': if (UI.mm) { mmEnd(UI.mm); UI.mm = null; } UI.tab = d.v; UI.band = 0; jumpPick = null; dirty = false; if (d.v === 'teian') { const t = doc.timing || (doc.timing = {}); if (!t.teianSeenAt) { t.teianSeenAt = new Date().toISOString(); persistSoon(); } } focus = `.tabs [data-v="${d.v}"]`; rerender(focus); toPanelTop(); return;
+    case 'opt': { const o = HD.OPT[d.k] || {}; if (doc.sel[d.k]) { const l = lineOf(d.k); mmStash(d.k); delete doc.sel[d.k]; if (UI.pick === d.k) UI.pick = null; say = l ? l + ' を外しました' : ''; } else { doc.sel[d.k] = Object.assign({ qty: o.qtyIn ? '' : 1 }, mmBack(d.k)); sayKey = d.k; } focus = (o.qtyIn && doc.sel[d.k]) ? `[data-selqty="${cssv(d.k)}"]` : `.opt[data-k="${cssv(d.k)}"]`; break; }
     case 'inc': doc.sel[d.k].qty++; sayKey = d.k; focus = `[data-act="inc"][data-k="${cssv(d.k)}"]`; break;
-    case 'dec': doc.sel[d.k].qty--; if (doc.sel[d.k].qty <= 0) { delete doc.sel[d.k]; if (UI.pick === d.k) UI.pick = null; focus = `.opt[data-k="${cssv(d.k)}"]`; } else { sayKey = d.k; focus = `[data-act="dec"][data-k="${cssv(d.k)}"]`; } break;
+    case 'dec': doc.sel[d.k].qty--; if (doc.sel[d.k].qty <= 0) { mmStash(d.k); delete doc.sel[d.k]; if (UI.pick === d.k) UI.pick = null; focus = `.opt[data-k="${cssv(d.k)}"]`; } else { sayKey = d.k; focus = `[data-act="dec"][data-k="${cssv(d.k)}"]`; } break;
     case 'tag': { const c = doc.tags[d.n] || []; doc.tags[d.n] = c.includes(d.v) ? c.filter((x) => x !== d.v) : [...c, d.v]; focus = `[data-act="tag"][data-n="${cssv(d.n)}"][data-v="${cssv(d.v)}"]`; break; }
     case 'kpToggle': UI.kpOff = !UI.kpOff; kpHide(); dirty = false; focus = '[data-act="kpToggle"]'; break;   // 数字ボタンを使う・使わない(この画面を開いている間だけ)
     case 'flag': doc[d.f] = !doc[d.f];
@@ -2776,7 +2843,10 @@ function act(el) {
     case 'ptxtWord': { const inp = $('ptxt'); if (!PT.txt || !inp) return; inp.value = (inp.value + d.v).slice(0, TXT_MAX); PT.txt.t = inp.value; pvDrawAll(); try { inp.focus({ preventScroll: true }); } catch (_) {} return; }
     case 'settings': UI.setOpen = !UI.setOpen; UI.setUser = true; dirty = false; focus = '#gear'; break;
     case 'jump': { const el = $('bd' + d.i); jumpPick = +d.i; if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - stickyH()); jumpY = window.scrollY; markBand(); return; }
-    case 'pick': UI.pick = UI.pick === d.k ? null : d.k; dirty = false; focus = `[data-act="pick"][data-k="${cssv(d.k)}"]`; break;
+    case 'mmOpen': { if (!doc.sel[d.k]) return; const was = UI.mm; if (was) mmEnd(was); UI.mm = was === d.k ? null : d.k; UI.pick = null; dirty = false; focus = UI.mm ? '#mmIn' : `.mm[data-k="${cssv(d.k)}"]`; break; }   // 丸の横の鉛筆(メモ): 打つ所を出す・しまう
+    case 'mmDone': { const was = UI.mm; if (was) mmEnd(was); UI.mm = null; dirty = false; focus = was ? `.mm[data-k="${cssv(was)}"]` : null; break; }
+    case 'mmWord': { const v = doc.sel[d.k]; if (!v) return; const m = HD.memoOf(v); v.memo = m ? m + ' ' + d.v : d.v; changed(); const inp = $('mmIn'); if (inp && inp.dataset.mm === d.k) inp.value = v.memo; if (el.remove) el.remove(); renderDraftOnly(); mmPaint(d.k); mmLearn(d.k); return; }   // 前に打った言葉を押した: メモの終わりに足す(打つ所は、開いたまま)
+    case 'pick': if (UI.mm) { mmEnd(UI.mm); UI.mm = null; } UI.pick = UI.pick === d.k ? null : d.k; dirty = false; focus = `[data-act="pick"][data-k="${cssv(d.k)}"]`; break;
     case 'setQty': if (!doc.sel[d.k]) return; doc.sel[d.k].qty = +d.v; UI.pick = null; sayKey = d.k; focus = `[data-act="pick"][data-k="${cssv(d.k)}"]`; break;
     case 'step': {   // 「次へ」: 今の欄の次へ進む。表の欄どうしは画面を作り直さない(キーボードを閉じない)
       const ae = document.activeElement;
@@ -2882,7 +2952,7 @@ async function deleteDraft() {
 }
 function linesText(L) { return L.map((l) => [l.room, l.name, l.specs, `${l.qty}${l.unit}`, yen(l.price), l.burden === '入居者' ? '入居者' : ''].filter(Boolean).join(' / ')).join('\n'); }
 async function copyText() {
-  const L = currentLines(); const t = `${R.bukken} ${R.room}\n${linesText(L)}\n合計(税別) ${yen(HD.totalOf(L))}${R.doc.memo ? '\nメモ: ' + R.doc.memo : ''}`;
+  const L = currentLines(); const t = `${R.bukken} ${R.room}\n${linesText(L)}\n合計(税別) ${yen(HD.totalOf(L))}${HD.keepList(R.doc).length ? '\n工事なし(㎡だけ控え): ' + HD.keepList(R.doc).map(keepText).join('・') : ''}${R.doc.memo ? '\nメモ: ' + R.doc.memo : ''}`;
   try { await navigator.clipboard.writeText(t); toast('コピーしました'); } catch (_) { toast('コピーできませんでした'); }
 }
 // ペンで押したボタン(図の重ねの中と、数字のキー): 手を画面に置いたままだと、ペン先で押しても「押した」(click)が届かない事がある。
@@ -2926,6 +2996,7 @@ document.addEventListener('input', (e) => {
     return;
   }
   if (t.dataset.selqty != null) { const v = R.doc.sel[t.dataset.selqty]; if (v) { v.qty = t.value; changed(); renderDraftOnly(); } return; }
+  if (t.dataset.mm != null) { mmSet(t); return; }   // 丸を付けた所のメモ
   if (t.dataset.room != null) {
     const i = +t.dataset.room, r = R.doc.rooms[i];
     if (t.dataset.wf != null) {   // 幅を打った → ㎡を出して、隣の㎡の欄に入れる(画面は作り直さない)
@@ -2954,6 +3025,7 @@ document.addEventListener('change', (e) => {
   const t = e.target; if (!t.dataset) return;
   if (t.dataset.mroom != null) { memoRoom(t); return; }   // メモの候補の入れ先の部屋を替えた
   if (t.dataset.line) renderDraftOnly();
+  if (t.dataset.mm != null && R) { const k = t.dataset.mm; mmEnd(k); if (t.closest('.edit')) { renderDraftOnly(); mmPaint(k); } return; }   // メモを打ち終えて欄を離れた
   if (t.dataset.cnt != null && R) { const k = t.dataset.cnt; UI.pick = null; rerender(`[data-act="pick"][data-k="${cssv(k)}"]`); const l = lineOf(k); if (l) toast('＋' + l); }
 });
 // ㎡の「次へ」: 打っている欄を覚え、ボタンに次の欄の名前を出す。文字を打っている間は下の帯を隠す
@@ -3008,8 +3080,9 @@ document.addEventListener('focusout', (e) => {
   const t = e.target; if (isRoomNum(t)) lastNum = { i: +t.dataset.room, id: t.id, t: Date.now() };
   setTimeout(() => { const a = document.activeElement; if (!isTyping(a) || kpFor(a)) document.body.classList.remove('kb'); if (!isRoomNum(a)) { setStepLabels(null); markCol(null); } if (!kpFor(a)) kpHide(); }, 250);
 });
-document.addEventListener('mousedown', (e) => { if (e.target.closest && e.target.closest('.next,.plus,#kp,.fuda,.pbar,.pctx button,#pwm,#pinm button')) e.preventDefault(); });   // 「次へ」や数字ボタンを押しても、欄から出ない(キーボードを閉じない)
+document.addEventListener('mousedown', (e) => { if (e.target.closest && e.target.closest('.next,.plus,#kp,.fuda,.pbar,.pctx button,#pwm,#pinm button,.mmrow [data-act="mmWord"]')) e.preventDefault(); });   // 「次へ」や数字ボタンを押しても、欄から出ない(キーボードを閉じない)
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && isRoomNum(e.target) && R) { e.preventDefault(); act({ dataset: { act: 'step', i: e.target.dataset.room } }); } });
+document.addEventListener('keydown', (e) => { const t = e.target; if (e.key === 'Enter' && R && t && t.dataset && t.dataset.mm != null && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); if (t.id === 'mmIn') act({ dataset: { act: 'mmDone' } }); else t.blur(); } });   // メモの欄で Enter(変換を決める Enter ではない時): 打ち終わり
 document.addEventListener('keydown', (e) => { if (R && PT.sel && (e.key === 'Delete' || e.key === 'Backspace') && !isTyping(document.activeElement) && $('pvBox') && !$('planOv').hidden) { e.preventDefault(); selDelete(); } });   // PC: 切り抜きで選んだ物を Delete で消す
 window.addEventListener('scroll', () => { if (R && !bandRaf) bandRaf = requestAnimationFrame(markBand); }, { passive: true });
 
@@ -3073,6 +3146,7 @@ async function renderRead(id) {
       <div class="tally">✓ ${done} / ${L.length}行</div>
       ${L.map((l) => `<label class="tick ${ticks[l.key] ? 'on' : ''}"><input type="checkbox" data-tick="${esc(l.key)}" ${ticks[l.key] ? 'checked' : ''}><span class="nm">${l.room ? esc(l.room) + ' ' : ''}${esc(l.name)}${l.burden === '入居者' ? '<span class="tenant">入居者</span>' : ''}${l.priceEdited ? '<span class="flag">現場で単価を変更</span>' : ''}${(l.noPrice || l.askPrice) ? '<span class="flag">単価を確認</span>' : ''}${l.specs ? `<span class="sp">${esc(l.specs)}</span>` : ''}</span><span class="am">${yen((Number(l.qty) || 0) * (Number(l.price) || 0))}<small>${esc(l.qty)}${esc(l.unit)} × ${yen(l.price)}</small></span></label>`).join('')}
       <div class="total"><span>合計(税別)</span><span>${yen(row.doc.total)}</span></div>
+      ${keepHtml(row.doc)}
       ${row.doc.memo ? `<div class="row"><div class="lbl">メモ</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(row.doc.memo)}</div></div>` : ''}
       ${planSec}
       <div class="row" style="border:0"><div class="opts"><button class="btn pri" id="markBtn">${row.entered_at ? '入力済みを取り消す' : '見積に入れ終わった'}</button></div><p class="note" style="margin:0">${!IMPORT_READY ? '⚠ まだ見積アプリへ自動では入りません。見ながら打ってください。' : row.anken_id ? '見積アプリでこの見積を開くと、上に「📱 拾い出し」の帯が出ます。押すと行が入ります。帯が出ない時は、この画面を見ながら打ってください。' : '⚠ 台帳の見積につないでいない下書きです。見積アプリへ自動では入りません。見ながら打ってください。'}</p></div>
