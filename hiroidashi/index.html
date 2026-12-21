@@ -329,6 +329,16 @@ html.dockR .dbar{flex-wrap:wrap}
 html.dockR .dbar .ovtabs{flex:1 1 100%;order:3}
 .phint{position:absolute;left:8px;bottom:6px;font-size:11px;color:#4d5860;background:rgba(255,255,255,.82);padding:1px 6px;border-radius:4px;pointer-events:none}
 .pins{position:absolute;inset:0;pointer-events:none}
+/* 図の辺の「南(掃き出し窓)」の札(2026-12-21)。拡大しても同じ大きさ。押せない */
+.sotag{position:absolute;z-index:1;display:flex;align-items:baseline;gap:4px;padding:3px 9px;border-radius:11px;background:rgba(10,108,255,.92);color:#fff;font-size:13px;font-weight:700;line-height:1.2;white-space:nowrap;pointer-events:none;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.sotag small{font-size:10px;font-weight:500;opacity:.9}
+.sotag.so-b{left:50%;bottom:3px;transform:translateX(-50%) scale(calc(1 / var(--pvs,1)));transform-origin:50% 100%}
+.sotag.so-t{left:50%;top:3px;transform:translateX(-50%) scale(calc(1 / var(--pvs,1)));transform-origin:50% 0}
+.sotag.so-l{left:3px;top:50%;transform:translateY(-50%) scale(calc(1 / var(--pvs,1)));transform-origin:0 50%}
+.sotag.so-r{right:3px;top:50%;transform:translateY(-50%) scale(calc(1 / var(--pvs,1)));transform-origin:100% 50%}
+.sotag.fl{animation:sofade 2.6s linear forwards}
+@keyframes sofade{0%,75%{opacity:1}100%{opacity:0}}
+.btn.small.sob{font-variant-numeric:tabular-nums}
 .fuda{position:absolute;transform:translate(calc(-50% + var(--fdx,0px)),calc(-50% + var(--fdy,0px))) scale(calc(1 / var(--pvs,1)));pointer-events:auto;display:flex;flex-direction:column;align-items:stretch;background:rgba(255,255,255,.95);border:1.5px solid #1a6fd6;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.3);color:#1d2226;font-size:12px;line-height:1.15;touch-action:manipulation;overflow:hidden}
 .fuda button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .fuda button:focus-visible{outline:2px solid #1a6fd6;outline-offset:-2px}
@@ -1158,8 +1168,8 @@ function unfoldHtml(r, i) {
     return `<button type="button" class="uf uf-${c}${on ? cls(f) : ' off'}" data-act="face" data-n="${i}" data-v="${f}" aria-pressed="${on}" aria-label="${esc(r.name)}の壁 ${f}面${on ? '(別の行)' : '。押すと、この面だけ別の行になります'}">${f}${on ? `<b>${+q > 0 ? esc(q) : '?'}</b>${marks(f) ? `<small>${marks(f)}</small>` : ''}` : '<small>＋分ける</small>'}</button>`;
   };
   const mid = (f, lbl, id, v) => `<button type="button" class="uf${+v > 0 ? cls(f) : ''}" data-act="goField" data-t="${id}" aria-label="${esc(r.name)}の${esc(lbl)}の欄へ">${esc(lbl)}${+v > 0 ? `<b>${esc(v)}</b>` : ''}${+v > 0 && marks(f) ? `<small>${marks(f)}</small>` : ''}</button>`;
-  const wp = HD.wallPart(r);
-  return `<div class="unfold" role="group" aria-label="${esc(r.name)}をひらいた絵">${dir('北', 'n')}${dir('西', 'w')}<div class="uf-c">${mid('天', '天井', fid(i, 'ceil'), r.ceil)}${mid('全', wp === '壁全面' ? '壁' : wp.replace(/^壁/, '壁 '), fid(i, 'wall'), r.wall)}</div>${dir('東', 'e')}${dir('南', 's')}</div>`;
+  const wp = HD.wallPart(r), so = SO_POS[soRoom(r)];   // ピンを置いた図の向き(南=掃き出し窓の側)に合わせて、4面を回す
+  return `<div class="unfold" role="group" aria-label="${esc(r.name)}をひらいた絵">${dir('北', so['北'])}${dir('西', so['西'])}<div class="uf-c">${mid('天', '天井', fid(i, 'ceil'), r.ceil)}${mid('全', wp === '壁全面' ? '壁' : wp.replace(/^壁/, '壁 '), fid(i, 'wall'), r.wall)}</div>${dir('東', so['東'])}${dir('南', so['南'])}</div>`;
 }
 // ㎡(巾木は m)の欄。f = 保存の名前(wall・ceil・acc・fq:東・floorQty・haba)。lane = 「次へ」で通る列(q=通る / x=通らない)
 function qIn(r, i, f, lbl, unit, lane, cls) {
@@ -1535,7 +1545,9 @@ function planResize() {
 }
 function planToolsHtml() {
   const n = planCountOf(planP(planCur().key)), dock = planDocked();
-  return `<button class="opt ${UI.planDraw ? 'on' : ''}" data-act="planDraw" aria-pressed="${!!UI.planDraw}">✎ ${dock && TOUCH ? '指で書く' : '書く'}</button><button class="btn small" data-act="planZoom">拡大</button><button class="opt ${UI.fudaPut ? 'on' : ''}" data-act="fudaPut" aria-pressed="${!!UI.fudaPut}" title="図の上に部屋のピンを置きます。ピンを押すと、その部屋の 壁・天井・床・巾木 を打てます">ピンを置く</button>${memoToolsHtml(n)}${dock ? '' : `<span class="note">${UI.planDraw ? '1本指で書く ・ 2本指で拡大と移動' : '「書く」を押すと、指で書き込めます'}</span>`}`;
+  const sk = planCur().key, so = soOf(sk), soNx = SO_ORD[(SO_ORD.indexOf(so) + 1) % SO_ORD.length];
+  const soBtn = (UI.fudaPut || ((R && R.doc.rooms) || []).some((r) => r && r.pin && r.pin.k === sk)) ? `<button class="btn small sob" data-act="soTurn" aria-label="南(掃き出し窓の側)は、図の${SO_N[so]}です。押すと、図の${SO_N[soNx]}にします" title="うちでは、掃き出し窓の側を南と見ます。図の掃き出し窓の側に「南」が来るまで押してください">南 ${SO_AR[so]}</button>` : '';   // ピンがある図(か、ピンを置く間)だけ出す
+  return `<button class="opt ${UI.planDraw ? 'on' : ''}" data-act="planDraw" aria-pressed="${!!UI.planDraw}">✎ ${dock && TOUCH ? '指で書く' : '書く'}</button><button class="btn small" data-act="planZoom">拡大</button><button class="opt ${UI.fudaPut ? 'on' : ''}" data-act="fudaPut" aria-pressed="${!!UI.fudaPut}" title="図の上に部屋のピンを置きます。ピンを押すと、その部屋の 壁・天井・床・巾木 を打てます">ピンを置く</button>${soBtn}${memoToolsHtml(n)}${dock ? '' : `<span class="note">${UI.planDraw ? '1本指で書く ・ 2本指で拡大と移動' : '「書く」を押すと、指で書き込めます'}</span>`}`;
 }
 // 書き込みの道具の帯(切り抜き・ペン・マーカー・消しゴム・文字・図形 | 色 | 太さ | 戻す・やり直す)
 const PICO = {
@@ -2149,6 +2161,21 @@ const fudaMain = (r) => FUDA_F.map((f) => (f === 'floorQty' && fudaOne(r)) ? '�
 // ひらいたピンは、部屋をひらいた形(2026-12-17 「ぴんを間取りのかたちで拡張して東西南北面 それぞれ数字を入れられるといいのかも ピンで貼替とか塗装とかクロカラとかも指定できたり」)
 //   まわりの 北・西・東・南 = 壁の1面ずつ(押すと、その面だけ別の行になって、㎡を打てる。細かい指定の絵と同じ中身)。真ん中 = 壁・天・床・巾。下 = 今の欄の工事
 const FUDA_D = [['北', 'n'], ['西', 'w'], ['東', 'e'], ['南', 's']];
+// 南は、実際の方位ではなく「掃き出し窓の側」(2026-12-21 社長「間取り図がうちでは実際の方角ではなく掃き出し窓があるがわを南とみていてたね」)。
+//   図ごとに、南を図のどの辺に見るかを持つ: doc.south[図の鍵] = 'l' 左 / 't' 上 / 'r' 右(無い = 'b' 下 = 前からの形)。
+//   SO_POS = 北・西・東・南 → 画面の位置(n 上・w 左・e 右・s 下)。図を回しただけの形(南を下にした時、右が東・左が西)。
+//   ひらいたピンの4面と、細かい指定の「部屋をひらいた絵」(その部屋のピンがある図の向き)が、これで回る。方角を選ぶコンパス(北が上)は回さない
+const SO_POS = { b: { 北: 'n', 西: 'w', 東: 'e', 南: 's' }, l: { 北: 'e', 西: 'n', 東: 's', 南: 'w' }, t: { 北: 's', 西: 'e', 東: 'w', 南: 'n' }, r: { 北: 'w', 西: 's', 東: 'n', 南: 'e' } };
+const SO_ORD = ['b', 'l', 't', 'r'], SO_N = { b: '下', l: '左', t: '上', r: '右' }, SO_AR = { b: '↓', l: '←', t: '↑', r: '→' };
+const soOf = (key) => { const v = R && R.doc && R.doc.south && R.doc.south[key]; return SO_POS[v] ? v : 'b'; };
+const soRoom = (r) => (r && r.pin) ? soOf(r.pin.k) : 'b';   // 部屋の向き = その部屋のピンがある図の向き(ピンが無ければ、南が下)
+const soFlashMs = 2600;   // 南を回した直後に、図の辺に「南」の札を出しておく長さ
+function soBadgeHtml() {   // 図の辺の「南(掃き出し窓)」の札。ピンを置く間・ピンをひらいている間・回した直後だけ出す(押せない・図の邪魔をしない)
+  const t = UI.soFlash ? Date.now() - UI.soFlash : Infinity, fl = t < soFlashMs;
+  if (!UI.fudaPut && !UI.fudaOn && !fl) return '';
+  const so = soOf(planCur().key);
+  return `<div class="sotag so-${so}${fl && !UI.fudaPut && !UI.fudaOn ? ' fl' : ''}"${fl ? ` style="animation-delay:-${Math.round(t)}ms"` : ''} aria-hidden="true">南<small>掃き出し窓</small></div>`;
+}
 const fudaFaces = (r) => FUDA_D.map((x) => x[0]).filter((f) => fudaVal(r, 'fq:' + f)).map((f) => f + fudaVal(r, 'fq:' + f));   // 数の入った面(たたんだピンにも出す)
 const fudaParts = (r) => fudaMain(r).concat(fudaFaces(r));
 const fudaSum = (r) => fudaParts(r).join(' ');
@@ -2181,7 +2208,8 @@ function fudaHtml(r, i) {
     const split = HD.facesOn(r), wf = wallFaces(r), wv = !!fudaVal(r, 'wall'), cf = fudaFaceOf(cur);
     const inWall = (f) => !split.includes(f) && (!wf.length || wf.includes(f));   // 壁の欄(全)がかかる面
     const wc = (f) => FUDA_KC[split.includes(f) ? HD.faceKind(r, f) : (wv && inWall(f)) ? HD.faceKind(r, '全') : ''][0];
-    const dcell = (x) => { const f = x[0], k = 'fq:' + f, sp = split.includes(f), v = fudaVal(r, k), hl = cur === k || (cf === '全' && inWall(f)); return `<button type="button" class="fd fd-${x[1]}${cur === k ? ' cur' : ''}${hl ? ' hl' : ''}${sp ? tint(f) : ' off'}" data-act="fuda" data-i="${i}" data-f="${k}" aria-label="${esc(r.name)}の壁 ${f}面${sp ? '' : '。押すと、この面だけ別の行にして㎡を打てます'}"><span class="ln" style="background:${wc(f)}"></span><span class="lb">${f}${sp ? `<b class="${v ? '' : 'z'}">${v ? esc(v) : '－'}</b>${bm(f)}` : ''}</span></button>`; };
+    const so = SO_POS[soRoom(r)];   // 図の向き(南=掃き出し窓の側)で、4面の置き場所を回す
+    const dcell = (x) => { const f = x[0], k = 'fq:' + f, sp = split.includes(f), v = fudaVal(r, k), hl = cur === k || (cf === '全' && inWall(f)); return `<button type="button" class="fd fd-${so[f]}${cur === k ? ' cur' : ''}${hl ? ' hl' : ''}${sp ? tint(f) : ' off'}" data-act="fuda" data-i="${i}" data-f="${k}" aria-label="${esc(r.name)}の壁 ${f}面${sp ? '' : '。押すと、この面だけ別の行にして㎡を打てます'}"><span class="ln" style="background:${wc(f)}"></span><span class="lb">${f}${sp ? `<b class="${v ? '' : 'z'}">${v ? esc(v) : '－'}</b>${bm(f)}` : ''}</span></button>`; };
     body = `<div class="fx">${fv}${dcell(FUDA_D[0])}${dcell(FUDA_D[1])}${dcell(FUDA_D[2])}${dcell(FUDA_D[3])}</div>${fudaKindHtml(r, i, cur)}${fudaBurdenHtml(r, i, cur)}`;
     cap = cf === '全' ? (split.length ? `壁(${split.join('・')} 以外)` : '壁') : cf === '天' ? '天井' : cf ? cf + '面' : cur === 'floorQty' ? '床' : cur === 'haba' ? '巾木' : '';
   }
@@ -2195,7 +2223,7 @@ function fudaFit() {   // ひらいたピンが図の枠からはみ出す時は
   if (a.top < b.top + m || a.height > b.height - m * 2) dy = b.top + m - a.top; else if (a.bottom > b.bottom - m) dy = b.bottom - m - a.bottom;
   if (dx) el.style.setProperty('--fdx', (dx / (PV.s || 1)) + 'px'); if (dy) el.style.setProperty('--fdy', (dy / (PV.s || 1)) + 'px');
 }
-function pvPinsDraw() { const p = $('pvPins'); if (!p || !R) return; p.innerHTML = R.doc.rooms.map((r, i) => fudaHere(r) ? fudaHtml(r, i) : '').join(''); if (UI.fudaOn) fudaFit(); }
+function pvPinsDraw() { const p = $('pvPins'); if (!p || !R) return; p.innerHTML = soBadgeHtml() + R.doc.rooms.map((r, i) => fudaHere(r) ? fudaHtml(r, i) : '').join(''); if (UI.fudaOn) fudaFit(); }
 function fudaStripHtml() {
   const rs = R.doc.rooms, sel = rs[UI.fudaSel];
   return `<span class="note">${sel ? `「${esc(sel.name)}」の場所を図の上で押す` : '部屋を選んでください'}</span><div class="fch">` + rs.map((r, i) => `<button class="opt ${UI.fudaSel === i ? 'on' : ''}" data-act="fudaSel" data-i="${i}">${esc(r.name)}${r.pin ? (fudaHere(r) ? ' ✓' : ' (別の図)') : ''}</button>`).join('') + `</div><button class="btn small" data-act="fudaOff" ${sel && sel.pin ? '' : 'disabled'}>外す</button><button class="btn small" data-act="fudaPut">おわり</button>`;
@@ -2642,7 +2670,7 @@ function memoApply() {
 function memoUndo(sure) {
   const u = UI.memoUndo; if (!u || !R || u.id !== R.id) return;
   if (!sure && memoSnap(R.doc) !== u.after) { toast('メモを入れたあとに直した所も、戻ります', { act: 'memoUndoSure', label: '戻す' }); return; }
-  const plan = R.doc.plan; R.doc = JSON.parse(u.doc); if (plan) R.doc.plan = plan; else delete R.doc.plan;
+  const plan = R.doc.plan, so = R.doc.south; R.doc = JSON.parse(u.doc); if (plan) R.doc.plan = plan; else delete R.doc.plan; if (so) R.doc.south = so; else delete R.doc.south;   // 図の向き(南)も、図の書き込みと同じく今のまま
   UI.memoUndo = null; changed(); rerender(); if ($('ptools')) planBarRefresh();   // 図が出ていれば、道具の帯の「入れる前に戻す」を出し直す(上に貼り付けた図でも)
   toast('メモを入れる前に戻しました');
 }
@@ -2789,6 +2817,15 @@ function act(el) {
       planBarRefresh(); pvLayout(); return;
     }
     case 'fudaSel': UI.fudaSel = +d.i; planBarRefresh(); pvPinsDraw(); return;
+    case 'soTurn': {   // 南(掃き出し窓の側)を、図の 下 → 左 → 上 → 右 → 下 と回す。図ごとに持つ(下は持たない)
+      const k = planCur().key, nx = SO_ORD[(SO_ORD.indexOf(soOf(k)) + 1) % SO_ORD.length], o = Object.assign({}, doc.south || {});
+      if (nx === 'b') delete o[k]; else o[k] = nx;
+      if (Object.keys(o).length) doc.south = o; else delete doc.south;
+      UI.soFlash = Date.now(); changed(); planBarRefresh(); pvPinsDraw();
+      clearTimeout(UI.soT); UI.soT = setTimeout(() => { if (R && $('pvPins')) pvPinsDraw(); }, soFlashMs + 50);   // 回した直後の「南」の札を消す
+      if (UI.tab === 'rooms' && UI.openRoom) rerender(null);   // 細かい指定の「部屋をひらいた絵」も回す
+      toast(`南(掃き出し窓の側)を、図の${SO_N[nx]}にしました`); return;
+    }
     case 'pinAt': { if (pmBusy()) return; const r = doc.rooms[+d.i], a = PM.at; PM.at = null; if (r && a) { r.pin = { k: planCur().key, x: a.x, y: a.y, h: PV.H }; UI.planPicked = true; changed(); } planBarRefresh(); pvPinsDraw(); pinmSync(); return; }   // 長押しした所に、選んだ部屋のピンを置く(置いてあった物は、ここへ動く)
     case 'fudaOff': { const r = doc.rooms[UI.fudaSel]; if (!r || !r.pin) return; delete r.pin; changed(); planBarRefresh(); pvPinsDraw(); return; }
     case 'pinDel': { if (pmBusy()) return; const a = PM.at, r = a && doc.rooms[a.i]; PM.at = null; if (r && r.pin) { delete r.pin; if (UI.fudaOn && UI.fudaOn.i === a.i) UI.fudaOn = null; changed(); toast(`「${r.name}」のピンを消しました(打った数は残ります)`); } planBarRefresh(); pvPinsDraw(); pinmSync(); return; }   // 長押ししたピンを消す(部屋と数は残す)
