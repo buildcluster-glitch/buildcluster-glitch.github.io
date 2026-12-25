@@ -5,6 +5,8 @@
 //   **1文字も書き換えずに写しています**(改造禁止)。GAS側を直したら、ここも同じ版を写し直すこと。
 //   写した版: 見積GAS ver113案(2026-10-02)= ver112 + tasks.materialAmount / estHidden(粗利計算用)
 //   + ver114案(2026-10-10)= 工事ボリュームの判定「重い作業0行でも普通の作業5行以上なら普」(_buildWorkloadStatusForPayload_ の1行)
+//   + ver115案(2026-10-17)= 日付の年の補い方(mdToIso_): 発注確定日を手がかりに・台帳の月が1年以上前なら今日(VIP仙台二日町409)
+//   + ver117案(2026-12-25)= 年またぎ: 年の決まりを nenLo_ にまとめた(アプリの全画面は bcNen で同じ決まりを使う)
 //
 //   なぜアプリに要るか: 台帳をDBへ直接保存する(anken_save)とき、射影も一緒に渡す必要があるため。
 //   射影はカレンダー/工事タスクが読む「派生データ」で、これが古いと現場の予定が古いまま見える。
@@ -14,7 +16,36 @@
 // ============================================================
 (function (global) {
   'use strict';
-function mdToIso_(v, monthCtx) {
+// ver117案(2026-12-25・年またぎ): 年の無い月日(「12/28」「1/9(土)」)の年の決め方。
+//   アプリの全画面(bcNen)・GAS・カレンダーの写しで、決まりはこの2つの関数だけにする。
+//   nenLo_ = その見積の月日が入る12か月の、最初の月(年×12+月)を返す:
+//     ①発注確定日があれば その2か月前から(工期も最終確認も発注のあと。10か月先まで)
+//     ②完了済みで完了印の日があれば その9か月前から
+//     ③完了・失注・キャンセルで ①②が無ければ 台帳の月の2か月前から
+//     ④それ以外は 見積日に近い年。ただし台帳の月(か見積日)の2か月前より昔にはしない。見積日が1年以上前なら今日に近い年
+//   旧(ver115)は台帳の月の前後6か月=5月の台帳に「12/25(金)」を入れると去年になった(ハイネスサトウ201)。
+//   ⚠曜日では決めない: 台帳の曜日のほうが間違っている完了済みが22件ある(12/25 調べ)。
+function nenYm_(s) {
+  var x = String(s == null ? '' : s).match(/^(\d{4})-(\d{1,2})/);
+  return x ? Number(x[1]) * 12 + Number(x[2]) : null;
+}
+function nenLo_(est, month) {
+  var m = (est && est.meta) || {}, nw = new Date(), now = nw.getFullYear() * 12 + nw.getMonth() + 1;
+  var c = nenYm_((m.hatchuOrder || {}).confirmedAt);
+  if (c != null) return c - 2;
+  var st = String(m.status || ''), led = nenYm_(month), dt = nenYm_(m.date);
+  if (st === '完了') { var p = nenYm_(m.completedAt); if (p != null) return p - 9; }
+  if (st === '完了' || st === '失注' || st === 'キャンセル') {
+    var o = led != null ? led : dt;
+    return o != null ? o - 2 : now - 5;
+  }
+  var base = dt != null ? dt : led;
+  if (base == null) return now - 5;
+  var lo = (led != null && led < base ? led : base) - 2;
+  if (now - base >= 12) base = now;
+  return Math.max(lo, base - 5);
+}
+function mdToIso_(v, lo) {
   var s = String(v == null ? '' : v).trim();
   if (!s) return '';
   var isoM = s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
@@ -24,15 +55,9 @@ function mdToIso_(v, monthCtx) {
   if (!md) return '';
   var mo = Number(md[1]), da = Number(md[2]);
   if (mo < 1 || mo > 12 || da < 1 || da > 31) return '';
-  var year, ym = String(monthCtx || '').match(/(\d{4})-(\d{1,2})/);
-  if (ym) {
-    year = Number(ym[1]);
-    var fm = Number(ym[2]);
-    if (mo - fm > 6) year -= 1;        // 例: フォルダ1月 × 日付12月 → 前年
-    else if (fm - mo > 6) year += 1;   // 例: フォルダ12月 × 日付1月 → 翌年
-  } else {
-    year = new Date().getFullYear();
-  }
+  if (lo == null) { var nw = new Date(); lo = nw.getFullYear() * 12 + nw.getMonth() + 1 - 5; }
+  var idx = lo + ((mo - ((lo - 1) % 12 + 1)) + 12) % 12;           // lo から12か月の中で、その月に当たる所
+  var year = Math.floor((idx - 1) / 12);
   return year + '-' + ('0' + mo).slice(-2) + '-' + ('0' + da).slice(-2);
 }
 function convertEstimateToProperty_(est, month) {
@@ -146,7 +171,7 @@ function convertEstimateToProperty_(est, month) {
     movein: ho.nyukyoDate || '',
     finalDate: ho.finalCheckDate || '',
     finalCheckDate: ho.finalCheckDate || '',             // 2026-06-13: カレンダーが読むキー名(finalDateと同値だが別名で漏れて最終確認カードが日付に立たなかった)
-    finalCheckDateIso: mdToIso_(ho.finalCheckDate, month), // 2026-06-13: ISO化(M/D「6/18(月)」→YYYY-MM-DD。カレンダーの日付アンカー)
+    finalCheckDateIso: mdToIso_(ho.finalCheckDate, nenLo_(est, month)), // ver117案: 年は nenLo_ の決まりで / 2026-06-13: ISO化(M/D「6/18(月)」→YYYY-MM-DD。カレンダーの日付アンカー)
     checkDate: ho.finalCheckDate || '',                  // 2026-06-13: カレンダー最終確認カードの別名フォールバック(同値)
     originalFinalDate: ho.originalFinalCheckDate || '',  // 当初の最終確認日(スリップ表示用)
     completeDate: ho.completeDate || '',
@@ -192,7 +217,7 @@ function convertEstimateToProperty_(est, month) {
     requestDetail:     meta.requestDetail || '',       // ショート版(AI生成、20字目安)
     requestDetailFull: meta.requestDetailFull || '',   // 本文ママ(PDF/メール原文・v1.4.135〜)
     responseDate:   meta.responseDate || '',                      // 対応予定日(自由入力・M/D等の生値)
-    responseDateIso: mdToIso_(meta.responseDate, month),          // 2026-06-13: ISO化(M/D「6/13」→YYYY-MM-DD。カレンダー修繕アポの日付アンカー)
+    responseDateIso: mdToIso_(meta.responseDate, nenLo_(est, month)), // ver117案          // 2026-06-13: ISO化(M/D「6/13」→YYYY-MM-DD。カレンダー修繕アポの日付アンカー)
     responseTime:   meta.responseTime || '',                      // 対応予定時間(v1.4.250〜・クラ助のアポ更新用)
     responseContractor: meta.responseContractor || '',            // 対応業者(修繕。例:思綺美装。カレンダー修繕予定に表示 2026-06-09)
     creatorMemo:    meta.creatorMemo || '',                       // 進捗詳細メモ
@@ -322,6 +347,47 @@ function _projectContent_(content, monthName, kojiFilter) {
     } catch (e) { return { __skip: true }; }
   }
 
+  // ── 年の無い月日の読み方(アプリの全画面で共通・年またぎ 2026-12-25)。決まりは上の nenLo_ / mdToIso_ の1本 ──
+  //   見積の中の月日(工期・最終確認・完了日…)は bcNen.iso(値, その見積)。見積と関係ない「これから入れる日」は bcNen.near(値)=今日に近い年。
+  //   年つき(2026-12-28・2026/12/28・2026年12月28日・令和8年12月28日)は、書いてある年のまま。日付で無い文字は ''。
+  function nenFull(v) {
+    var s = String(v == null ? '' : v).trim();
+    var a = s.match(/(\d{4})\s*[-\/.年]\s*(\d{1,2})\s*[-\/.月]\s*(\d{1,2})/);
+    var r = a ? null : s.match(/令和\s*(\d{1,2}|元)\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})/);
+    if (!a && !r) return '';
+    var y = a ? Number(a[1]) : 2018 + (r[1] === '元' ? 1 : Number(r[1])), q = a || r;
+    return y + '-' + ('0' + q[2]).slice(-2) + '-' + ('0' + q[3]).slice(-2);
+  }
+  function nenIso(v, est) { return nenFull(v) || (est ? mdToIso_(v, nenLo_(est, est._driveMonth)) : nenNear(v)); }
+  function nenNear(v) {
+    var f = nenFull(v); if (f) return f;
+    var i = mdToIso_(v, null); if (!i) return '';
+    var t = new Date(); t.setHours(0, 0, 0, 0);
+    var mo = Number(i.slice(5, 7)), da = Number(i.slice(8, 10)), best = null;
+    for (var y = t.getFullYear() - 1; y <= t.getFullYear() + 1; y++) {
+      var d = new Date(y, mo - 1, da);
+      if (best == null || Math.abs(d - t) < Math.abs(best - t)) best = d;
+    }
+    return nenYmd(best);
+  }
+  function nenYmd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function nenToDate(i) { return i ? new Date(Number(i.slice(0, 4)), Number(i.slice(5, 7)) - 1, Number(i.slice(8, 10))) : null; }
+  // 月日2つの差(日)。年が無いので、いちばん近い向きで数える(1/9 と 12/28 は 12日)
+  function nenDiff(cur, org) {
+    var a = nenToDate(nenNear(cur)), b = nenToDate(nenNear(org)); if (!a || !b) return null;
+    if (nenFull(cur) && nenFull(org)) return Math.round((a - b) / 86400000);
+    var best = null;
+    for (var k = -1; k <= 1; k++) { var n = Math.round((new Date(b.getFullYear() + k, a.getMonth(), a.getDate()) - b) / 86400000); if (best == null || Math.abs(n) < Math.abs(best)) best = n; }
+    return best;
+  }
+  global.bcNen = {
+    iso: nenIso, near: nenNear, diff: nenDiff, ymd: nenYmd,
+    date: function (v, est) { return nenToDate(nenIso(v, est)); },
+    nearDate: function (v) { return nenToDate(nenNear(v)); },
+    key: function (v, est) { var i = nenIso(v, est); return i ? Number(i.replace(/-/g, '')) : null; },   // 並べ替え用 20261228
+    today: function () { return nenYmd(new Date()); }                                                      // 今日(その端末の日付。toISOString は朝9時前が前日になる)
+  };
+
   global.bcBuildProjection = bcBuildProjection;
-  if (typeof module !== 'undefined' && module.exports) module.exports = { bcBuildProjection: bcBuildProjection };
+  if (typeof module !== 'undefined' && module.exports) module.exports = { bcBuildProjection: bcBuildProjection, bcNen: global.bcNen };
 })(typeof window !== 'undefined' ? window : globalThis);

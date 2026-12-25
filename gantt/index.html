@@ -402,6 +402,7 @@
 <datalist id="dl-resp-time"></datalist>
 <script src="projection.js"></script>  <!-- v1.4.1119: 台帳DBへ直接保存する時に射影も作る -->
 <script src="db_direct.js"></script>   <!-- v1.4.1119: 進捗の編集を台帳DBへ直接(自分が変えた欄だけ) -->
+<script src="est_store.js"></script>   <!-- v1.4.1166 (es1166): 見積の控えを台帳の全件で補う(端末の控えは少しだけ書く) -->
 <script>
 (function(){
   var dl = document.getElementById('dl-resp-time');
@@ -1082,8 +1083,9 @@ function suppliersFor(est) {
   // 開始工期=最早 / 終了工期=最遅 (M/D 文字列ベースで簡易ソート)
   const result = [];
   map.forEach(e => {
-    const starts = e.periods.map(p => p.start).filter(Boolean).sort(cmpMonthDay);
-    const ends = e.periods.map(p => p.end).filter(Boolean).sort(cmpMonthDay);
+    // v1.4.1172 (ny1172): 年も入れて比べる(12/12〜12/15 と 1/7 があれば、終わりは 1/7)
+    const starts = e.periods.map(p => p.start).filter(Boolean).sort((a, b) => cmpMonthDay(a, b, est));
+    const ends = e.periods.map(p => p.end).filter(Boolean).sort((a, b) => cmpMonthDay(a, b, est));
     result.push({
       supplier: e.supplier,
       amount: Math.round(e.amount),
@@ -1096,10 +1098,10 @@ function suppliersFor(est) {
   result.sort((a, b) => b.amount - a.amount);
   return result;
 }
-function cmpMonthDay(a, b) {
+function cmpMonthDay(a, b, est) {
   const pa = parseMd(a), pb = parseMd(b);
   if (!pa.m || !pb.m) return a.localeCompare(b);
-  return (pa.m * 100 + pa.d) - (pb.m * 100 + pb.d);
+  return bcNen.key(a, est) - bcNen.key(b, est);
 }
 function parseMd(s) {
   if (!s) return {m:0,d:0};
@@ -1201,17 +1203,17 @@ function hasRestorationNature(est) {
 function autoDetectKeyHandling(est) {
   const m = est.meta || {};
   const ho = m.hatchuOrder || {};
-  const keyExDate = mdToDateOf(ho.keyChangeDate);
+  const keyExDate = mdToDateOf(ho.keyChangeDate, est);
   if (!keyExDate) return { collector: '', nokoshi: '' }; // 鍵交換日が無ければ判定不能
-  const sterilDate = mdToDateOf(ho.jokinDate);
+  const sterilDate = mdToDateOf(ho.jokinDate, est);
   const hasSteril = !!m.jokinDone || !!sterilDate;
   // 業者最終日 = 完了予定日(finalCheckDate) または 業者の最遅終了日
-  let companyLastDate = mdToDateOf(ho.finalCheckDate);
+  let companyLastDate = mdToDateOf(ho.finalCheckDate, est);
   if (!companyLastDate) {
     const sups = suppliersFor(est);
     let latest = null;
     for (const s of sups) {
-      const d = mdToDateOf(s.periodEnd) || mdToDateOf(s.periodStart);
+      const d = mdToDateOf(s.periodEnd, est) || mdToDateOf(s.periodStart, est);
       if (d && (!latest || d > latest)) latest = d;
     }
     companyLastDate = latest;
@@ -1280,16 +1282,15 @@ function finalCheckSlipLabel(current, original) {
   const cur = _parseMDLocal(current);
   const org = _parseMDLocal(original);
   if (!cur || !org) return '';
-  const y = new Date().getFullYear();
-  const days = Math.round((new Date(y, cur.m-1, cur.d) - new Date(y, org.m-1, org.d)) / 86400000);
-  if (days === 0) return '';
+  const days = bcNen.diff(`${cur.m}/${cur.d}`, `${org.m}/${org.d}`);   // v1.4.1172 (ny1172): 12/28→1/9 は「12日遅延」
+  if (!days) return '';
   return days > 0 ? `${days}日遅延` : `${-days}日前倒し`;
 }
 
 // M/D 形式は「今日に最も近い年(去年/今年/来年の中)」を選ぶ
 //   例: 今日=5/7 で "3/15" → 今年3/15(過去53日)
 //       今日=5/7 で "11/15" → 去年11/15(過去173日)or 今年11/15(未来192日)→ 過去の方が近いので去年
-function mdToDateOf(s) {
+function mdToDateOf(s, est) {   // v1.4.1172 (ny1172): est を渡すと、その見積の決まりで年を付ける(projection.js の bcNen)。省くと今日に近い年
   if (!s) return null;
   const str = String(s).trim();
   if (!str) return null;
@@ -1301,6 +1302,7 @@ function mdToDateOf(s) {
   if (ymd) return new Date(Number(ymd[1]), Number(ymd[2])-1, Number(ymd[3]));
   // M/D 形式
   const md = /^(\d{1,2})\/(\d{1,2})/.exec(str);
+  if (md && est) return bcNen.date(`${md[1]}/${md[2]}`, est);
   if (md) {
     const today = new Date();
     today.setHours(0,0,0,0);
@@ -1324,11 +1326,11 @@ function mdToDateOf(s) {
 
 // 入居日欄の状態判定: 「7/28」=確定 / 「7/28予定…」「7/28入居希望…」=仮 / 「未定」=未定
 //   kind: 'kakutei' | 'kari' | 'mitei' | 'none'
-function nyukyoStatusOf(ho) {
+function nyukyoStatusOf(ho, est) {
   const raw = String((ho && ho.nyukyoDate) || '').trim();
   if (!raw) return { kind: 'none', d: null, raw };
   if (raw.includes('未定')) return { kind: 'mitei', d: null, raw };
-  const d = mdToDateOf(raw);
+  const d = mdToDateOf(raw, est);
   if (!d) return { kind: 'none', d: null, raw };
   return { kind: /予定|希望/.test(raw) ? 'kari' : 'kakutei', d, raw };
 }
@@ -1340,12 +1342,12 @@ function nyukyoRiskOf(est, nyk) {
   const late = [];
   const _md = d => `${d.getMonth()+1}/${d.getDate()}`;
   suppliersFor(est).forEach(s => {
-    const e = mdToDateOf(s.periodEnd) || mdToDateOf(s.periodStart);
+    const e = mdToDateOf(s.periodEnd, est) || mdToDateOf(s.periodStart, est);
     if (e && e > nyk.d) late.push(`${s.supplier}工期〜${_md(e)}`);
   });
   const ho = est.meta?.hatchuOrder || {};
   [['▽最終確認', ho.finalCheckDate], ['🔑鍵交換', ho.keyChangeDate], ['💊除菌', ho.jokinDate]].forEach(([label, v]) => {
-    const d = mdToDateOf(v);
+    const d = mdToDateOf(v, est);
     if (d && d > nyk.d) late.push(`${label}${_md(d)}`);
   });
   return late.length ? late : null;
@@ -1362,11 +1364,11 @@ function _estScheduleDates(est) {
   const out = [];
   const ho = est?.meta?.hatchuOrder || {};
   [ho.completeDate, ho.nyukyoDate, ho.keyChangeDate, ho.finalCheckDate, ho.jokinDate].forEach(v => {
-    const d = mdToDateOf(v);
+    const d = mdToDateOf(v, est);
     if (d) out.push(d);
   });
   if (workflowOf(est) === 'repair') {
-    const d = mdToDateOf(est?.meta?.responseDate);
+    const d = mdToDateOf(est?.meta?.responseDate, est);
     if (d) out.push(d);
   }
   return out;
@@ -1389,6 +1391,7 @@ function renderGanttNoplanBanner(rows) {
     //   (バナーが壁になって誰も見なくなるのを防ぐ。下書きは山田判断で除外 2026-07-17)
     //   ※status未設定の古いデータは下書き扱い。※🚨入居決定×受注前バナーは逆に下書きも拾う(そちらが本題なので)
     if (['完了', '失注', 'キャンセル', '下書き'].includes(est.meta?.status || '下書き')) return false;
+    if ((est.meta?.status === '見積作成中') && est.meta?.followMaster) return false;   // v1.4.1154 下書き廃止: 作り始め(旧下書きと同じ扱い)
     if (suppliersFor(est).some(s => s.periodStart || s.periodEnd)) return false;
     // 日程の定義はガント表示条件と同一(_estScheduleDates)。修繕の対応予定日もここで日程として数える
     return _estScheduleDates(est).length === 0;
@@ -1537,7 +1540,7 @@ const STATUS_BADGES = {
   '施工指示あり':            { cls:'badge-shutsumai', icon:'🔨' },
 };
 // プルダウンに出すのは新体系のみ
-const STATUS_OPTIONS = ['下書き','見積作成中','提出済','受注（工事指示有）','失注','完了','キャンセル'];
+const STATUS_OPTIONS = ['見積作成中','提出済','受注（工事指示有）','失注','完了','キャンセル'];   // v1.4.1154: 下書き廃止
 // v1.4.140: 旧営業ステータス → 新体系マイグレーションマップ(index.html の STATUS_MIGRATION_MAP と同値)
 const STATUS_MIGRATION_MAP_PRG = {
   '対応中':       '見積作成中',
@@ -1760,7 +1763,7 @@ function getFilteredRows() {
       if ((e.meta?.status || '') === '完了') return false;
       const cd = (ho.completeDate || '').trim();
       if (cd) {
-        const completeD = (typeof mdToDateOf === 'function') ? mdToDateOf(cd) : null;
+        const completeD = (typeof mdToDateOf === 'function') ? mdToDateOf(cd, e) : null;
         if (completeD && completeD <= today0) return false;     // 完了日が今日以前なら隠す
         // 完了日が未来 or パース失敗 → 表示維持
       }
@@ -1978,7 +1981,7 @@ function renderList(rows) {
         // v1.4.624: 完了日が入った瞬間 status='完了' + completedAt を連動(台帳/進捗モーダルと同じ。インライン入力だけ抜けていた=完了日ミスマッチの一因)
         if (f === 'completeDate' && val && est.meta.status !== '完了') {
           est.meta.status = '完了';
-          if (!est.meta.completedAt) { const isoMatch = String(val).match(/^\d{4}-\d{2}-\d{2}/); est.meta.completedAt = isoMatch ? String(val).slice(0,10) : new Date().toISOString().slice(0,10); }
+          if (!est.meta.completedAt) { const isoMatch = String(val).match(/^\d{4}-\d{2}-\d{2}/); est.meta.completedAt = isoMatch ? String(val).slice(0,10) : bcNen.today(); }
           if (typeof applyStatusToWorkflow === 'function') applyStatusToWorkflow(est.meta);
           // v1.4.676: 原状回復は進行ステータスも 着工→完工 に進める(鈴木要望)
           if (typeof advanceRestorationWorkflowOnComplete === 'function') advanceRestorationWorkflowOnComplete(est.meta);
@@ -2029,9 +2032,9 @@ function dayDiff(a, b) {
 
 // 日付範囲ベースでバー範囲を計算(月単位もローリングも共通)
 // {sd,ed,clipL,clipR} or null  (sd/ed は範囲開始日からのオフセット 0始まり)
-function ganttBarRangeByDates(periodStart, periodEnd, rangeStart, rangeEnd) {
-  const sD = mdToDateOf(periodStart);
-  const eD_ = mdToDateOf(periodEnd) || sD;
+function ganttBarRangeByDates(periodStart, periodEnd, rangeStart, rangeEnd, est) {
+  const sD = mdToDateOf(periodStart, est);
+  const eD_ = mdToDateOf(periodEnd, est) || sD;
   if (!sD) return null;
   const eD = eD_ || sD;
   // 期間が範囲と重ならない
@@ -2166,7 +2169,7 @@ function renderGantt(rows) {
     visibleRows.forEach(est => {
       suppliersFor(est).forEach(s => {
         if (!(s.periodStart || s.periodEnd)) return;
-        const r = ganttBarRangeByDates(s.periodStart, s.periodEnd, rangeStart, rangeEnd);
+        const r = ganttBarRangeByDates(s.periodStart, s.periodEnd, rangeStart, rangeEnd, est);
         if (!r) return;
         if (!vmap.has(s.supplier)) vmap.set(s.supplier, []);
         vmap.get(s.supplier).push({ est, s, ...r });
@@ -2194,10 +2197,10 @@ function renderGantt(rows) {
     const _sortDateOf = (est) => {
       const ho2 = est.meta?.hatchuOrder || {};
       switch (currentGanttSort) {
-        case 'nyukyo':  return nyukyoStatusOf(ho2).d;
-        case 'key':     return mdToDateOf(ho2.keyChangeDate);
-        case 'kakunin': return mdToDateOf(ho2.finalCheckDate);
-        case 'jokin':   return mdToDateOf(ho2.jokinDate);
+        case 'nyukyo':  return nyukyoStatusOf(ho2, est).d;
+        case 'key':     return mdToDateOf(ho2.keyChangeDate, est);
+        case 'kakunin': return mdToDateOf(ho2.finalCheckDate, est);
+        case 'jokin':   return mdToDateOf(ho2.jokinDate, est);
         case 'juchu': {
           const h = Array.isArray(est.meta?.statusHistory) ? est.meta.statusHistory : [];
           for (let i = h.length - 1; i >= 0; i--) {
@@ -2216,7 +2219,7 @@ function renderGantt(rows) {
       if (currentGanttSort === 'juchu') return d ? [0, d.getTime()] : [1, 0]; // 受注が古い順・履歴なしは末尾
       if (d) return (d >= today) ? [0, d.getTime()] : [1, -d.getTime()];
       // 入居ソートだけ「未定」(欄は埋めたが日付なし)を記載なしより上に
-      if (currentGanttSort === 'nyukyo' && nyukyoStatusOf(est.meta?.hatchuOrder || {}).kind === 'mitei') return [2, 0];
+      if (currentGanttSort === 'nyukyo' && nyukyoStatusOf(est.meta?.hatchuOrder || {}, est).kind === 'mitei') return [2, 0];
       return [3, 0];
     };
     orderedRows = [...visibleRows].sort((a, b) => {
@@ -2247,8 +2250,8 @@ function renderVendorWorkload(rows) {
   rows.forEach(est => {
     const seen = new Set();
     suppliersFor(est).forEach(s => {
-      const sd = mdToDateOf(s.periodStart);
-      const ed = mdToDateOf(s.periodEnd);
+      const sd = mdToDateOf(s.periodStart, est);
+      const ed = mdToDateOf(s.periodEnd, est);
       let future = false;
       if (ed && ed >= today) future = true;
       else if (!ed && sd && sd >= today) future = true;
@@ -2339,7 +2342,7 @@ function renderGanttLegend(visibleRows) {
 function hasGanttItemsInRange(est, rangeStart, rangeEnd) {
   const sups = suppliersFor(est);
   for (const s of sups) {
-    if (ganttBarRangeByDates(s.periodStart, s.periodEnd, rangeStart, rangeEnd)) return true;
+    if (ganttBarRangeByDates(s.periodStart, s.periodEnd, rangeStart, rangeEnd, est)) return true;
   }
   // v1.4.972: 日程の定義は _estScheduleDates に集約(修繕の対応予定日もここに含まれる)
   for (const d of _estScheduleDates(est)) {
@@ -2354,7 +2357,7 @@ function ganttRowHtml(est, rangeStart, rangeEnd, totalDays, cellWidth) {
   // 重なりが無ければ 1工事1行(従来通り) / 重なりがあれば必要なレーン数だけ縦に積む
   const placed = [];
   for (const s of sups) {
-    const r = ganttBarRangeByDates(s.periodStart, s.periodEnd, rangeStart, rangeEnd);
+    const r = ganttBarRangeByDates(s.periodStart, s.periodEnd, rangeStart, rangeEnd, est);
     if (!r) continue;
     placed.push({ s, ...r });
   }
@@ -2375,19 +2378,19 @@ function ganttRowHtml(est, rangeStart, rangeEnd, totalDays, cellWidth) {
   const VPADDING = 4;
   // マーカー(完了日 / 入居予定 / 鍵交換 / 完了予定 / 除菌) — 先に配置決定して行高に反映
   const ho = est.meta?.hatchuOrder || {};
-  const nyk = nyukyoStatusOf(ho);
+  const nyk = nyukyoStatusOf(ho, est);
   // v1.4.972: 🔑鍵残し判定をガントに表示(山田要望)。既存 autoDetectKeyHandling(詳細モーダルと同じ判定)を
   //   再利用=判定を二重に書かない。鍵交換日が無ければ {collector:''} が返り何も出ない。
   const _keyH = (typeof autoDetectKeyHandling === 'function') ? autoDetectKeyHandling(est) : { collector:'', nokoshi:'' };
   const _keyInfo = _keyH.collector ? `回収: ${_keyH.collector}${_keyH.nokoshi ? ' / 🔑鍵残し・後続業者へ要連絡' : ' / 残し不要'}` : '';
   const markerDefs = [
-    { d: mdToDateOf(ho.completeDate), label:'▼完了', color:'#16a34a' },
+    { d: mdToDateOf(ho.completeDate, est), label:'▼完了', color:'#16a34a' },
     { d: nyk.d, label: (nyk.kind === 'kari') ? '▼入居?' : '▼入居', color:'#0ea5e9' },
-    { d: mdToDateOf(ho.keyChangeDate), label:'🔑鍵', color:'#f59e0b', info: _keyInfo },
-    { d: mdToDateOf(ho.finalCheckDate), label:'▽確認', color:'#374151' },
-    { d: mdToDateOf(ho.jokinDate), label:'💊除菌', color:'#a21caf' },
+    { d: mdToDateOf(ho.keyChangeDate, est), label:'🔑鍵', color:'#f59e0b', info: _keyInfo },
+    { d: mdToDateOf(ho.finalCheckDate, est), label:'▽確認', color:'#374151' },
+    { d: mdToDateOf(ho.jokinDate, est), label:'💊除菌', color:'#a21caf' },
     // v1.4.972: 修繕の対応予定日(=修繕の主役の日付)。工期がある修繕はバー、対応予定日だけの修繕はこの点で出る
-    { d: (workflowOf(est) === 'repair') ? mdToDateOf(est.meta?.responseDate) : null, label:'🔧対応', color:'#0d9488' },
+    { d: (workflowOf(est) === 'repair') ? mdToDateOf(est.meta?.responseDate, est) : null, label:'🔧対応', color:'#0d9488' },
   ].filter(mk => mk.d && mk.d >= rangeStart && mk.d <= rangeEnd);
   // マーカーもバーチャート風のチップで表示(1セル幅・バーに重ねる)
   markerDefs.sort((a, b) => a.d - b.d);
@@ -2589,7 +2592,7 @@ function headerHtmlFor(mode) {
 function statusSelectHtml(val, w=115) {
   const cur = val || '下書き';
   const sb = STATUS_BADGES[cur] || STATUS_BADGES['下書き'];
-  const opts = STATUS_OPTIONS.map(s => {
+  const opts = (STATUS_OPTIONS.includes(cur) ? STATUS_OPTIONS : [cur, ...STATUS_OPTIONS]).map(s => {   // v1.4.1154: 旧「下書き」は先頭に足す(化け防止)
     const ss = STATUS_BADGES[s] || STATUS_BADGES['下書き'];
     const label = (s === '提出済') ? '見積提出済' : s;
     return `<option value="${escapeHtml(s)}"${s===cur?' selected':''}>${ss.icon} ${escapeHtml(label)}</option>`;
@@ -2783,8 +2786,8 @@ function _respTextToISO(s) {
   if (!s) return '';
   let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);            // 既にISO
   if (m) return `${m[1]}-${String(+m[2]).padStart(2,'0')}-${String(+m[3]).padStart(2,'0')}`;
-  m = s.match(/^(\d{1,2})\/(\d{1,2})/);                       // M/D(曜) → 今年と仮定
-  if (m) { const y = new Date().getFullYear(); return `${y}-${String(+m[1]).padStart(2,'0')}-${String(+m[2]).padStart(2,'0')}`; }
+  m = s.match(/^(\d{1,2})\/(\d{1,2})/);                       // M/D(曜) → 今日に近い年
+  if (m) return bcNen.near(`${m[1]}/${m[2]}`);   // v1.4.1172 (ny1172): 今日に近い年
   return '';                                                  // 非日付(ASAP/未定 等)は空から
 }
 let _respCalBound = false;
@@ -3064,7 +3067,7 @@ function writeFieldToEst(est, el) {
       if (!est.meta.completedAt) {
         // 完了日が ISO形式(YYYY-MM-DD) ならそれを使う、それ以外(例 5/13) は今日
         const isoMatch = v.match(/^\d{4}-\d{2}-\d{2}/);
-        est.meta.completedAt = isoMatch ? v.slice(0,10) : new Date().toISOString().slice(0,10);
+        est.meta.completedAt = isoMatch ? v.slice(0,10) : bcNen.today();
       }
       // モーダル内のステータス select があれば UI も追従更新
       const statusSel = document.querySelector('#detail-body [data-field="status"]');
@@ -3447,6 +3450,8 @@ function initWebView() {
 
 // 初期ロード
 reload();
+// v1.4.1166 (es1166): 台帳から全部の見積を読み終わったら読み直す(最初は端末の控えだけ)
+window.addEventListener('bc-est-store-ready', () => { if (window.bcEstStore && bcEstStore.whenIdle) bcEstStore.whenIdle(() => reload()); });
 _updateSyncBtnTitle();
 if (IS_WEB_VIEW) initWebView();
 // 別タブで編集された localStorage の変化を反映

@@ -437,7 +437,19 @@
       var rows = await rest('anken?select=doc,source_version,updated_at&id=eq.' + encodeURIComponent(est.id) + '&limit=1');
       cur = rows && rows[0];
     } catch (e) { return { ok: false, code: 'recheck_failed' }; }
-    if (!cur) return { ok: false, code: 'notfound' };
+    if (!cur) {
+      // v1.4.1132: DBにまだ無い見積(複製で元の版を持ってきた等)。migration 089 以降はサーバが新規として受けるので通常ここには来ないが、
+      //   来たら**新規として1回だけ**送り直す(旧は notfound で保存を止め、作った見積がクラウドに入らなかった=10/17 鈴木さん)。
+      //   削除済みの見積はサーバが先に 'deleted' を返すので、ここで生き返ることはない。
+      var opidN = opId(), rN;
+      try { rN = await callSave(est, 0, opidN); } catch (eN) { return { ok: false, code: 'notfound' }; }
+      if (rN === 'applied' || rN === 'already_processed') {
+        est.version = 1; est._dbLoadedVersion = 1;
+        try { console.warn('[DB直結] DBに無かった見積を新規として保存しました:', est.id); } catch (e) {}
+        return { ok: true, version: 1, createdAsNew: true };
+      }
+      return { ok: false, code: 'notfound' };
+    }
     // ★v1.4.1094: クラウドでは削除済みなのに、手元は削除を知らない写し → 保存しない(削除した見積を生き返らせない)。
     //   わざと戻す(ゴミ箱から復元)時だけ est.restoredAt が削除時刻より新しい → 通す。
     if (cur.doc && cur.doc.deleted === true && est.deleted !== true) {
@@ -1002,6 +1014,85 @@
     return { ok: true, savedBy: r.saved_by || '', savedAt: r.updated_at || '', source: 'db' };
   }
 
+  // ---- テンプレート類(v1.4.1131・GAS廃止 段2・migration 087 mitsu_template_save / mitsu_template_delete と対) ----
+  //   対象 = templates の kind: estimate(見積テンプレ)/internal(内訳テンプレ)/feedback(バグ板)/chat-shared(マニュアルAIの共有)/
+  //          tachiai-state(立会・契約ノートの控え)。従来は GAS が Drive にファイルを作ってから DB へ写していた。
+  //   スイッチ = db_direct の tpDb(名前)/allTpDb(全員)。**既定OFF**。⚠**読みと書きは必ず一緒に切り替える**
+  //     (書きだけDBにすると Drive から読む画面に出ない/読みだけDBにすると GAS の写しが落ちた分が消えて見える)。
+  //   戻り: GASと同じ形 / **null = 呼び出し側は従来のGASへ** / **throw = DBに頼んだが届いたか分からない**
+  //   ⚠GASへ落としてよいのは「DBで受けていないと分かる時」と「Driveの番号の上書き」だけ。
+  //     番号なし(新規)や 'tp_' の番号をGASへ落とすと、Driveに別の番号で作られて**同じものが2つ**になる。
+  var TP_KINDS = ['internal', 'estimate', 'feedback', 'tachiai-state', 'chat-shared'];
+  function tpIdOk(id) { return /^[A-Za-z0-9_-]{10,120}$/.test(String(id || '')); }
+  async function tpOn() {
+    await ensureFresh();
+    if (!token()) return false;
+    if (_dbName === null) await fetchDbName();
+    await flag();
+    return allowed(_flag, 'tpDb');
+  }
+  // 書きの1回(同じ op_id で1回だけ打ち直す=応答が落ちても二重にならない)
+  async function tpRpc(fn, args) {
+    try { return await rest('rpc/' + fn, { method: 'POST', body: JSON.stringify(args) }); }
+    catch (e) {
+      if (/^http4\d\d:/.test(String(e.message))) throw e;                  // DBが断った=何も書いていない
+      await new Promise(function (r) { setTimeout(r, 1200); });
+      return await rest('rpc/' + fn, { method: 'POST', body: JSON.stringify(args) });
+    }
+  }
+  async function templateCall(body) {
+    var act = body && body.action;
+    if (act !== 'list-templates' && act !== 'get-template' && act !== 'save-template' && act !== 'delete-template') return null;
+    try { if (!(await tpOn())) return null; } catch (e) { return null; }
+    if (act === 'list-templates') {
+      try {
+        var kind = body.kind || 'internal';
+        if (TP_KINDS.indexOf(kind) < 0) return null;
+        var rows = await rest('templates_v?kind=eq.' + encodeURIComponent(kind) + '&select=drive_file_id,name,bytes,updated_at&limit=5000');
+        if (!Array.isArray(rows) || !rows.length) return null;            // 0件は信用しない(GASに聞き直す)
+        var items = rows.map(function (r) { return { fileId: r.drive_file_id, name: r.name, modifiedAt: r.updated_at, size: r.bytes }; });
+        items.sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'ja'); });
+        return { ok: true, items: items, via: 'db' };
+      } catch (e) { try { console.warn('[db直読み] テンプレ一覧が読めず→GASへ:', e.message); } catch (e2) {} return null; }
+    }
+    if (act === 'get-template') {
+      try {
+        if (!tpIdOk(body.fileId)) return null;
+        var g = await rest('templates?drive_file_id=eq.' + encodeURIComponent(body.fileId) + '&select=content&limit=1');
+        if (!Array.isArray(g) || !g.length) return null;                 // DBに無い番号は従来どおりDriveから
+        return { ok: true, content: g[0].content == null ? '' : String(g[0].content), via: 'db' };
+      } catch (e) { try { console.warn('[db直読み] テンプレが読めず→GASへ:', e.message); } catch (e2) {} return null; }
+    }
+    var fid = String(body.fileId || '');
+    var gasOk = !!fid && fid.indexOf('tp_') !== 0;                          // Driveの番号の上書き/削除ならGASへ落としても二重にならない
+    if (act === 'save-template') {
+      var kind2 = body.kind || 'internal';
+      if (TP_KINDS.indexOf(kind2) < 0) return null;
+      try {
+        var r = await tpRpc('mitsu_template_save', { p_op_id: opId(), p_kind: kind2, p_file_id: fid, p_name: String(body.name || ''),
+          p_content: (typeof body.content === 'string') ? body.content : JSON.stringify(body.content == null ? {} : body.content) });
+        if (r && r.fileId) return { ok: true, fileId: r.fileId, name: r.name, via: 'db' };
+        throw new Error('応答に番号がありません');
+      } catch (e) {
+        try { console.warn('[db直書き] テンプレが保存できず:', e.message); } catch (e2) {}
+        if (/^http4\d\d:/.test(String(e.message)) || gasOk) return null;  // 断られた/Driveの番号 → 従来のGASへ
+        throw new Error('テンプレの保存が届いたか確かめられませんでした(通信)。少し待ってからもう一度保存してください');
+      }
+    }
+    if (act === 'delete-template') {
+      if (!tpIdOk(fid)) return null;
+      try {
+        var d = await tpRpc('mitsu_template_delete', { p_op_id: opId(), p_file_id: fid });
+        if (d === 'delete_applied' || d === 'already_processed') return { ok: true, via: 'db' };
+        return null;
+      } catch (e) {
+        if (/^http4\d\d:/.test(String(e.message)) || gasOk) return null;
+        throw new Error('テンプレの削除が届いたか確かめられませんでした(通信)。もう一度お試しください');
+      }
+    }
+    return null;
+  }
+
   // ---- 在席の心拍(v1.4.1129・migration 086 mitsu_presence_beat と対) -----------------------
   //   GASの presence-beat は在席を **GASの中(Script Properties)だけ** に置いていた。DBの1人1行の表へ移す
   //   (同時に打っても消えない・共有設定の版や履歴を増やさない)。戻りの形は presence-beat の value と同じ。
@@ -1074,6 +1165,25 @@
     });
   }
 
+  // ---- 山一の部屋ごとの㎡(キントーンの写し・2026-12-07・migration 121) -------
+  //   物件名と号室で1件引く。DBの関数が名前と号室をそろえて探す(全角半角・空白・「号室」・号室の頭の0・かっこ書き)。
+  //   戻り: { menseki, madori, bukken, room, copied_on, how } / null(読めない・写しに無い・候補が割れた・表がまだ無い)。
+  //   同じ物件名+号室は10分おぼえる(開くたびに引かない)。失敗はおぼえない。
+  var _m2Cache = {};
+  async function heyaM2Lookup(bukken, room) {
+    if (!canReadSync()) return null;
+    var b = String(bukken == null ? '' : bukken).trim(), r = String(room == null ? '' : room).trim();
+    if (!b || !r) return null;
+    var k = b + '\u0001' + r, hit = _m2Cache[k];
+    if (hit && (Date.now() - hit.at) < 10 * 60 * 1000) return hit.v;
+    try {
+      var res = await rest('rpc/yamaichi_heya_m2_lookup', { method: 'POST', body: JSON.stringify({ p_bukken: b, p_room: r }) });
+      var v = (res && res.found === true && Number(res.menseki) > 0) ? res : null;
+      _m2Cache[k] = { at: Date.now(), v: v };
+      return v;
+    } catch (e) { return null; }
+  }
+
   global.bcDbDirect = {
     refresh: refresh, canRead: canReadSync, canWrite: canWriteSync,
     loadMonths: loadMonths, loadMonthIds: loadMonthIds, loadMotoukeByIds: loadMotoukeByIds, loadIraiByIds: loadIraiByIds, loadBukken: loadBukken, loadMonthAll: loadMonthAll, loadMonthDocs: loadMonthDocs, loadOneByFileId: loadOneByFileId, loadOneById: loadOneById, saveLedger: saveLedger,
@@ -1082,8 +1192,10 @@
     loadInvoices: loadInvoices,   // v1.4.1088
     keiyakuExtractLoad: keiyakuExtractLoad,   // v1.4.1125(082)
     appSeen: appSeen,                         // v1.4.1126(083)
+    heyaM2Lookup: heyaM2Lookup,               // v1.4.1157(121): 山一の部屋ごとの㎡の写しを引く
     saveSharedConfig: saveSharedConfig,   // v1.4.1088
     loadSharedConfig: loadSharedConfig, loadSharedConfigMeta: loadSharedConfigMeta, presenceBeat: presenceBeat,   // v1.4.1129(段1・086)
+    templateCall: templateCall,   // v1.4.1131(段2・087)
     // v1.4.1076: **GAS経路からも同じ物差しを使えるように公開する**。
     //   1075では中身チェックをDB直結の経路にしか入れておらず、
     //   **直結が落ちてGASへ落ちた瞬間だけ無防備**だった(2026-09-19 16:10に実際にすり抜けた)。
