@@ -925,7 +925,9 @@ function lineAmount(l) {
 }
 function lineOrderAmount(l) {
   if (l.orderAmountOverride != null && l.orderAmountOverride !== '') return Number(l.orderAmountOverride) || 0;
-  return (Number(l.qty)||0) * (Number(l.orderPrice)||0);
+  // v1.4.1173 (fd1173): 発注書と同じ=発注書用の数量があればそちら・円未満は四捨五入
+  const q = (l.hatchuQty != null && l.hatchuQty !== '') ? Number(l.hatchuQty) : (Number(l.qty)||0);
+  return Math.round(q * (Number(l.orderPrice)||0));
 }
 function lineMaterialAmount(l) {
   return (Number(l.qty)||0) * (Number(l.materialPrice)||0);
@@ -1069,7 +1071,7 @@ function suppliersFor(est) {
   const lines = est.lines || [];
   const map = new Map(); // supplier → { amount, qtyTotal, periods:[{start,end}], items:[] }
   lines.forEach(l => {
-    if (!l.item || l.reduced) return;
+    if ((!l.item && !l.hatchuOnly) || l.reduced) return;   // v1.4.1173 (fd1173): 発注専用の行(品名は hatchuItem)も入れる
     if (isJishaSupplier(l.supplier)) return; // 自社工事は集計対象外(発注先ではない)
     const sup = l.supplier;
     if (!map.has(sup)) map.set(sup, { supplier: sup, amount: 0, periods: [], items: [] });
@@ -1078,7 +1080,7 @@ function suppliersFor(est) {
     if (l.hatchuPeriodStart || l.hatchuPeriodEnd) {
       e.periods.push({ start: l.hatchuPeriodStart || '', end: l.hatchuPeriodEnd || '' });
     }
-    e.items.push(l.item);
+    e.items.push(l.item || l.hatchuItem || '');
   });
   // 開始工期=最早 / 終了工期=最遅 (M/D 文字列ベースで簡易ソート)
   const result = [];
@@ -3026,7 +3028,7 @@ function bindDetailFields(est) {
       if (!supplier || !Array.isArray(est.lines)) return;
       let touched = 0;
       est.lines.forEach(l => {
-        if (!l.item || l.reduced) return;
+        if ((!l.item && !l.hatchuOnly) || l.reduced) return;
         if ((l.supplier || '') !== supplier) return;
         if (period === 'start') l.hatchuPeriodStart = val;
         else l.hatchuPeriodEnd = val;
